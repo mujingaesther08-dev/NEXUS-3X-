@@ -27,10 +27,11 @@ L'itel A06 ciblé par le projet est décrit comme un appareil Android 32 bits av
 - Sélection de plusieurs fichiers avec le sélecteur de documents Android.
 - Bibliothèque locale conservée entre les lancements lorsque l'accès persistant est accordé.
 - Reconnaissance indicative des extensions 3DS (`.3ds`, `.cia`, `.cxi`, `.3dsx`) et DS (`.nds`).
+- Précontrôle des fichiers : extension reconnue, accès lisible et taille non nulle lorsque connue.
 - Filtres Tous, 3DS, DS et Autres.
 - Effacement confirmé de la liste et des permissions de lecture détenues par l'application, sans supprimer les fichiers originaux.
 
-La catégorie d'un jeu est déduite du nom et de son extension seulement. L'application ne vérifie pas le contenu, ne déchiffre pas les fichiers et ne lance pas encore les jeux.
+La catégorie d'un jeu est déduite du nom et de son extension. Le précontrôle vérifie seulement l'accès au document et, si le fournisseur donne cette information, que sa taille n'est pas nulle. Il ne vérifie pas le contenu, l'intégrité, le chiffrement ni la compatibilité du jeu. Les jeux DS peuvent être transmis à melonDS si celui-ci est installé et que le jeu a déjà été ajouté à sa bibliothèque. Aucun moteur 3DS n'est intégré.
 
 ## État du développement
 
