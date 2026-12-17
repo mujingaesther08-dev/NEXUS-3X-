@@ -21,11 +21,12 @@
 - [ ] Étudier séparément une voie ARM32 si un moteur maintenu et documenté est identifié.
 
 ### P2 — Expérience utilisateur
-- [ ] Bibliothèque des jeux avec métadonnées locales.
-- [ ] Filtres Nintendo 3DS / Nintendo DS.
+- [x] Bibliothèque locale des jeux avec nom et catégorie détectée par extension (sans validation du contenu).
+- [x] Filtres Tous / Nintendo 3DS / Nintendo DS / Autres.
 - [ ] Paramètres de commandes tactiles.
 - [ ] Paramètres graphiques adaptés aux capacités détectées.
-- [ ] Messages clairs lorsque le moteur ou l'ABI n'est pas disponible.
+- [x] Messages clairs lorsque le moteur ou l'ABI n'est pas disponible.
+- [x] Effacement de la bibliothèque avec confirmation, sans supprimer les fichiers originaux.
 
 ### P3 — Qualité et distribution
 - [ ] Tests de stabilité prolongés.
