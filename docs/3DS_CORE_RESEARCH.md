@@ -35,3 +35,28 @@ En conséquence, Azahar ne peut pas être présenté comme moteur compatible ave
 ## État
 
 Cette note est une étude de faisabilité, pas une intégration. Elle ne démontre pas qu'aucun fork expérimental ARM32 n'existe : elle indique seulement qu'aucun candidat maintenu avec support officiel documenté n'a été validé. NEXUS 3X ne contient toujours aucun moteur 3DS ou DS exécutable. Une APK qui compile ne prouve pas que l'émulation fonctionne.
+
+## Comparaison complémentaire : Borked3DS
+
+Un second projet examiné est Borked3DS :
+- Dépôt : https://github.com/Borked3DS/Borked3DS
+- Le README décrit un émulateur 3DS expérimental basé sur Citra.
+- Ses prérequis Android publiés indiquent également Android 64 bits, avec un GPU OpenGL ES 3.2 ou Vulkan 1.1 et 4 Go de RAM minimum.
+- Il ne constitue donc pas une solution ARM32 documentée pour l'itel A06.
+- Son caractère expérimental et ses prérequis matériels ne permettent pas de le sélectionner comme moteur de production à ce stade.
+
+Cette comparaison ne prouve pas qu'aucun code ARM32 ancien ou expérimental n'existe. Elle confirme seulement que les deux candidats examinés ici ne fournissent pas de voie Android 32 bits officiellement documentée.
+
+## Tableau de décision actualisé
+
+| Candidat | Android 64 bits | Android 32 bits | Décision actuelle |
+|---|---|---|---|
+| Azahar | Prérequis publiés | Non documenté / non pris en charge officiellement | Candidat à auditer pour ARM64 |
+| Borked3DS | Prérequis publiés | Non documenté / non pris en charge officiellement | Non retenu pour la cible ARM32 |
+| Moteur ARM32 maintenu | Non identifié | Non identifié | Recherche ouverte |
+
+Sources à consulter avant toute décision :
+- Azahar : https://github.com/azahar-emu/azahar
+- Borked3DS : https://github.com/Borked3DS/Borked3DS
+
+Aucun code natif de ces projets n'a été copié dans NEXUS 3X. Aucun moteur n'est intégré par cette mise à jour documentaire.
