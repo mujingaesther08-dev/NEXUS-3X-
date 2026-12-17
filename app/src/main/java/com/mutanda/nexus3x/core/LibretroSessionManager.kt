@@ -55,13 +55,17 @@ class LibretroSessionManager(
         worker.execute {
             try {
                 check(corePath.isNotBlank() && gamePath.isNotBlank()) { "Chemin du cœur ou du jeu absent." }
+                check(!disposed) { "Ouverture annulée." }
                 check(api.loadCore(corePath) != 0) { "Le chargement du cœur Libretro a échoué." }
                 coreLoaded = true
+                check(!disposed) { "Ouverture annulée." }
                 check(api.initialize()) { "L'initialisation du cœur a échoué." }
+                check(!disposed) { "Ouverture annulée." }
                 state = LibretroSessionState.CORE_READY
                 state = LibretroSessionState.LOADING_GAME
                 check(api.loadGame(gamePath)) { "Le cœur a refusé le fichier de jeu." }
                 gameLoaded = true
+                check(!disposed) { "Ouverture annulée." }
                 state = LibretroSessionState.GAME_READY
                 onComplete(Result.success(Unit))
             } catch (error: Exception) {
