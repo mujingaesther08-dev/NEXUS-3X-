@@ -21,6 +21,7 @@ import android.text.format.Formatter
 import com.mutanda.nexus3x.core.GameFileClassifier
 import com.mutanda.nexus3x.core.GameFileInfo
 import com.mutanda.nexus3x.core.GamePlatform
+import com.mutanda.nexus3x.core.GamePreflightValidator
 import com.mutanda.nexus3x.core.CoreRegistry
 import com.mutanda.nexus3x.core.CoreStatusFormatter
 import com.mutanda.nexus3x.core.DeviceProfile
@@ -169,8 +170,13 @@ class MainActivity : Activity() {
     }
 
     private fun launchDsGame(entry: LibraryEntry) {
-        if (!canReadGameFile(entry.uri)) {
-            selectionStatus.text = "Ce fichier n'est plus accessible. Retire-le puis ajoute-le à nouveau depuis le stockage."
+        val preflight = GamePreflightValidator.validate(
+            entry.fileInfo.platform,
+            canReadGameFile(entry.uri),
+            entry.sizeBytes
+        )
+        if (preflight != com.mutanda.nexus3x.core.GamePreflightStatus.READY) {
+            selectionStatus.text = preflight.message
             refreshLibrary()
             return
         }
@@ -346,16 +352,21 @@ class MainActivity : Activity() {
                 textSize = 12f
                 setPadding(0, 0, 0, 2)
             })
+            val preflight = GamePreflightValidator.validate(
+                entry.fileInfo.platform,
+                isReadable,
+                entry.sizeBytes
+            )
             item.addView(TextView(this).apply {
-                text = if (isReadable) "Accès au fichier : disponible" else "Accès au fichier : indisponible"
+                text = preflight.message
                 textSize = 12f
                 setPadding(0, 0, 0, 6)
             })
 
             when (entry.fileInfo.platform) {
                 GamePlatform.NINTENDO_DS -> item.addView(Button(this).apply {
-                    text = if (isReadable) "Ouvrir dans melonDS" else "Fichier inaccessible"
-                    isEnabled = isReadable
+                    text = if (preflight == com.mutanda.nexus3x.core.GamePreflightStatus.READY) "Ouvrir dans melonDS" else "Précontrôle non réussi"
+                    isEnabled = preflight == com.mutanda.nexus3x.core.GamePreflightStatus.READY
                     setOnClickListener { launchDsGame(entry) }
                 })
                 GamePlatform.NINTENDO_3DS -> item.addView(TextView(this).apply {
