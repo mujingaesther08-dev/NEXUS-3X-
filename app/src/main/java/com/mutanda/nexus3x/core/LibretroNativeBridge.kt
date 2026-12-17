@@ -3,8 +3,8 @@ package com.mutanda.nexus3x.core
 /**
  * Pont JNI expérimental vers l'hôte Libretro natif.
  *
- * Les données image/audio peuvent être récupérées par l'application hôte.
- * Aucun rendu Android ni sortie audio n'est encore connecté automatiquement.
+ * Les appels nativeRunFrame doivent être exécutés depuis un thread de travail.
+ * Le chemin du jeu doit être un chemin de fichier local lisible par l'application.
  */
 object LibretroNativeBridge {
     init {
@@ -13,6 +13,14 @@ object LibretroNativeBridge {
 
     external fun nativeLoadCore(absolutePath: String): Int
     external fun nativeInitialize(): Boolean
+
+    /** Charge un contenu local après initialisation du cœur. */
+    external fun nativeLoadGame(absolutePath: String): Boolean
+
+    /** Exécute une frame. Ne pas appeler depuis le thread UI. */
+    external fun nativeRunFrame(): Boolean
+
+    external fun nativeUnloadGame(): Boolean
 
     /** Retourne [largeur, hauteur, pixels XRGB8888...] ou un tableau vide. */
     external fun nativeGetVideoFrame(): IntArray
