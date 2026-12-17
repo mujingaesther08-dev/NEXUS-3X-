@@ -26,3 +26,12 @@ Les fichiers sont fournis par l'utilisateur et restent dans le stockage privé
 de NEXUS 3X. Ne pas charger une bibliothèque native non vérifiée. Les fichiers
 de jeux doivent être détenus légalement par l'utilisateur. Aucun ROM, BIOS,
 firmware ou clé propriétaire n'est fourni par le projet.
+
+## Conservation de la copie
+
+Après une copie réussie, l'application enregistre le chemin local dans sa
+bibliothèque. Au prochain démarrage, elle vérifie que le chemin canonique reste
+à l'intérieur du dossier privé `files/games/`, et que le fichier existe et est
+lisible. Une copie valide peut ainsi être retrouvée même si l'autorisation
+Android sur l'URI d'origine n'est plus disponible. Les chemins externes ou
+sortant du dossier privé sont ignorés.
