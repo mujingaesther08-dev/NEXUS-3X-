@@ -54,3 +54,26 @@ Auditer le paquet Libretro Azahar ARM64 (contenu de l'archive, nom du cœur, dé
 ## Limite matérielle connue
 
 Le téléphone cible signalé, itel A06 avec Android 32 bits et 2 Go de RAM, ne peut pas utiliser un cœur fourni uniquement pour ARM64. Même avec un moteur compatible ARM32, les performances 3DS ne sont pas garanties et devront être mesurées sur l'appareil.
+
+
+## Audit technique du cœur Libretro Azahar (17 décembre 2026)
+
+L'inspection du workflow officiel `.github/workflows/libretro.yml` apporte une preuve plus précise :
+
+- Le job Android Libretro définit `TARGET=arm64-v8a` et `ANDROID_ABI=arm64-v8a`.
+- Il utilise Android NDK `29.0.14206865` et CMake `3.30.3`.
+- Le checkout initialise les sous-modules récursivement.
+- Le workflow publie un paquet Android ARM64 ; le workflow examiné ne définit pas de job Android `armeabi-v7a`.
+- La version Azahar 2127.1.1 publiée le 14 décembre 2026 fournit `azahar-libretro-android-arm64-v8a-2127.1.1.zip` (11,4 MB), sans archive Android ARM32 listée dans cette version.
+- Azahar indique que sa licence est GPLv3+ depuis la version 2127.0. Toute redistribution ou intégration doit donc faire l'objet d'une vérification juridique complète des obligations GPL et des licences des dépendances.
+
+### Décision mise à jour
+
+**Ne pas intégrer le paquet Azahar Libretro dans la version destinée à l'itel A06.** La preuve de compilation fournie est ARM64 seulement. Le paquet n'a pas été téléchargé ni inspecté dans ce dépôt ; sa présence, ses fichiers internes, son API exploitable par NEXUS 3X et ses dépendances restent à vérifier avant tout essai d'intégration ARM64.
+
+Pour le futur chemin ARM64, Libretro est une piste plus concrète qu'un lancement d'application externe, mais NEXUS 3X doit encore disposer d'un hôte Libretro Android et d'une gestion du cycle de vie, de la vidéo, du son et des entrées. Le projet actuel ne possède pas encore cet hôte.
+
+Sources officielles consultées :
+- Workflow de compilation Libretro : https://github.com/azahar-emu/azahar/blob/master/.github/workflows/libretro.yml
+- Publication Azahar 2127.1.1 et liste des artefacts : https://github.com/azahar-emu/azahar/releases
+- README et informations Android : https://github.com/azahar-emu/azahar
