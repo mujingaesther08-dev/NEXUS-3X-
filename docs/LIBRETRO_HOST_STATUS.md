@@ -14,7 +14,9 @@ Le dépôt contient désormais une première passerelle native expérimentale :
 
 Cette tranche est un **chargeur de cœur minimal**, pas encore un émulateur utilisable :
 - aucun cœur Azahar n'est livré dans l'APK ;
-- aucun callback Libretro vidéo, audio, entrée ou environnement n'est encore enregistré ;
+- des callbacks de base sont maintenant enregistrés avant `retro_init` : vidéo, audio, entrée et environnement ;
+- les callbacks vidéo/audio sont encore des bouchons : aucune image ni aucun son n'est rendu ;
+- l'entrée retourne toujours un état neutre ;
 - aucun jeu n'est chargé ou exécuté ;
 - aucun rendu des deux écrans 3DS n'est fourni ;
 - le cycle de vie Android, les sauvegardes et les contrôleurs ne sont pas connectés ;
@@ -26,7 +28,7 @@ Le chargeur ne doit pas être appelé avec un fichier provenant d'une source inc
 
 1. Faire réussir la compilation CI avec NDK/CMake et corriger les erreurs éventuelles.
 2. Ajouter un test natif contrôlé avec une petite bibliothèque Libretro de test, sans jeu commercial ni firmware.
-3. Implémenter les callbacks Libretro obligatoires et les fonctions d'environnement.
+3. Remplacer les callbacks temporaires par une vraie file vidéo, un moteur audio et une lecture des contrôleurs ; compléter les commandes d'environnement requises par le cœur.
 4. Créer le rendu Android et la gestion de la surface graphique.
 5. Vérifier les obligations de licence et la provenance du cœur Azahar.
 6. Charger le cœur Azahar 64 bits uniquement sur un appareil ARM64 réel.
