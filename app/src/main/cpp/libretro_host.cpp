@@ -17,10 +17,8 @@ using AudioBatchFn = std::size_t (*)(const std::int16_t*, std::size_t);
 using InputPollFn = void (*)();
 using InputStateFn = std::int16_t (*)(unsigned, unsigned, unsigned, unsigned);
 
-ApiVersionFn api_version = nullptr;
 VoidFn core_init = nullptr;
 VoidFn core_deinit = nullptr;
-EnvironmentFn set_environment = nullptr;
 using SetEnvironmentFn = void (*)(EnvironmentFn);
 using SetVideoFn = void (*)(VideoRefreshFn);
 using SetAudioFn = void (*)(AudioSampleFn);
@@ -70,7 +68,6 @@ std::int16_t input_state_callback(unsigned, unsigned, unsigned, unsigned) {
 }
 
 void clear_symbols() {
-    api_version = nullptr;
     core_init = nullptr;
     core_deinit = nullptr;
     core_set_environment = nullptr;
@@ -79,7 +76,6 @@ void clear_symbols() {
     core_set_audio_batch = nullptr;
     core_set_input_poll = nullptr;
     core_set_input_state = nullptr;
-    set_environment = nullptr;
     initialized = false;
 }
 
@@ -139,7 +135,6 @@ Java_com_mutanda_nexus3x_core_LibretroNativeBridge_nativeLoadCore(
     }
 
     core_handle = handle;
-    api_version = version;
     core_init = init;
     core_deinit = deinit;
     core_set_environment = register_environment;
