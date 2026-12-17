@@ -33,7 +33,13 @@ class MainActivity : Activity() {
 
     private data class LibraryEntry(
         val uri: Uri,
-        val fileInfo: GameFileInfo
+        val fileInfo: GameFileInfo,
+        val sizeBytes: Long?
+    )
+
+    private data class DocumentMetadata(
+        val displayName: String?,
+        val sizeBytes: Long?
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -209,12 +215,13 @@ class MainActivity : Activity() {
         var duplicateCount = 0
         selectedUris.distinctBy(Uri::toString).forEach { uri ->
             retainReadPermission(uri, data.flags)
-            val displayName = queryDisplayName(uri) ?: uri.lastPathSegment ?: "Fichier sans nom"
+            val metadata = queryDocumentMetadata(uri)
+            val displayName = metadata?.displayName ?: uri.lastPathSegment ?: "Fichier sans nom"
             val fileInfo = GameFileClassifier.classify(displayName)
             if (libraryEntries.containsKey(uri.toString())) {
                 duplicateCount++
             } else {
-                libraryEntries[uri.toString()] = LibraryEntry(uri, fileInfo)
+                libraryEntries[uri.toString()] = LibraryEntry(uri, fileInfo, metadata?.sizeBytes)
                 addedCount++
             }
         }
@@ -222,7 +229,7 @@ class MainActivity : Activity() {
         selectionStatus.text = buildString {
             append("$addedCount fichier(s) ajouté(s) à la bibliothèque.")
             if (duplicateCount > 0) append("\n$duplicateCount doublon(s) ignoré(s).")
-            append("\nLa reconnaissance se fait par extension seulement. Aucun moteur n'est encore intégré : les jeux ne peuvent pas être lancés.")
+            append("\nLa reconnaissance se fait par extension. Les jeux DS peuvent être transmis à melonDS ; le moteur 3DS n'est pas encore intégré.")
         }
         saveLibrary()
         refreshLibrary()
@@ -266,6 +273,7 @@ class MainActivity : Activity() {
             json.put(JSONObject().apply {
                 put("uri", entry.uri.toString())
                 put("name", entry.fileInfo.displayName)
+                put("sizeBytes", entry.sizeBytes ?: JSONObject.NULL)
             })
         }
         getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE).edit()
@@ -315,7 +323,13 @@ class MainActivity : Activity() {
             item.addView(TextView(this).apply {
                 text = platformLabel
                 textSize = 13f
-                setPadding(0, 4, 0, 4)
+                setPadding(0, 4, 0, 2)
+            })
+            item.addView(TextView(this).apply {
+                val readableSize = entry.sizeBytes?.let { Formatter.formatFileSize(this@MainActivity, it) } ?: "Inconnue"
+                text = "Taille du fichier : $readableSize"
+                textSize = 12f
+                setPadding(0, 0, 0, 6)
             })
 
             when (entry.fileInfo.platform) {
@@ -364,7 +378,10 @@ class MainActivity : Activity() {
                 val name = item.optString("name", "Fichier sans nom")
                 if (uriText !in grantedUris) continue
                 val uri = Uri.parse(uriText)
-                libraryEntries[uriText] = LibraryEntry(uri, GameFileClassifier.classify(name))
+                val sizeBytes = if (item.has("sizeBytes") && !item.isNull("sizeBytes")) {
+                    item.optLong("sizeBytes").takeIf { it >= 0L }
+                } else null
+                libraryEntries[uriText] = LibraryEntry(uri, GameFileClassifier.classify(name), sizeBytes)
             }
         } catch (_: Exception) {
             // Une préférence endommagée ne doit pas empêcher l'ouverture de l'application.
@@ -372,16 +389,27 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun queryDisplayName(uri: Uri): String? {
+    private fun queryDocumentMetadata(uri: Uri): DocumentMetadata? {
         var cursor: Cursor? = null
         return try {
-            cursor = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            cursor = contentResolver.query(
+                uri,
+                arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
+                null,
+                null,
+                null
+            )
             if (cursor != null && cursor.moveToFirst()) {
-                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                if (index >= 0) cursor.getString(index) else null
+                val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
+                val displayName = if (nameIndex >= 0) cursor.getString(nameIndex) else null
+                val sizeBytes = if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) {
+                    cursor.getLong(sizeIndex).takeIf { it >= 0L }
+                } else null
+                DocumentMetadata(displayName, sizeBytes)
             } else null
         } catch (_: Exception) {
-            // Un fournisseur de documents défaillant ne doit pas faire planter l'ajout.
+            // Certains fournisseurs ne renvoient pas toutes les métadonnées.
             null
         } finally {
             cursor?.close()
