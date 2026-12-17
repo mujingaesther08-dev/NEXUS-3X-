@@ -1,53 +1,67 @@
 # NEXUS 3X
 
-NEXUS 3X is a planned Android emulator frontend focused on Nintendo 3DS, with Nintendo DS support as a secondary goal.
+NEXUS 3X est un projet d'application Android orienté émulation Nintendo 3DS, avec Nintendo DS comme objectif secondaire.
 
-## Project goals
+## Objectifs
 
-- Android application with a clear, accessible game library and settings.
-- Nintendo 3DS is the primary platform; Nintendo DS is secondary.
-- Separate 32-bit and 64-bit compatibility targets only where the selected emulation cores and their native dependencies support them.
-- Cloud builds through GitHub Actions so contributors can build APKs without Android Studio installed locally.
-- Honest device compatibility reporting: a successful APK build does not guarantee that a device can run demanding 3DS games.
+- Une application Android simple avec bibliothèque de jeux et diagnostics.
+- Nintendo 3DS en priorité, Nintendo DS ensuite.
+- Des cibles 32 bits et 64 bits uniquement lorsque le moteur et toutes ses dépendances natives les prennent réellement en charge.
+- Des compilations Android automatisées via GitHub Actions.
+- Des informations honnêtes sur les limites matérielles : une APK compilée ne garantit pas que les jeux 3DS fonctionneront sur un appareil donné.
 
-## Important hardware limitation
+## Limites matérielles importantes
 
-The itel A06 (2 GB RAM, 32-bit Android, as reported for the target device) is an extremely constrained target. Full-speed Nintendo 3DS emulation on this device cannot be promised. The project must detect ABI and hardware capabilities and explain limitations instead of claiming universal compatibility.
+L'itel A06 ciblé par le projet est décrit comme un appareil Android 32 bits avec 2 Go de RAM. C'est une cible très limitée pour l'émulation 3DS. Le projet ne promet donc ni vitesse complète, ni compatibilité avec tous les jeux sur cet appareil.
 
-## Planned architecture
+## Architecture prévue
 
-1. Android app shell: library, settings, permissions, file picker, and diagnostics.
-2. Core integration layer: isolated adapters for legally compatible open-source emulation cores.
-3. Native build layer: ABI-specific native libraries, with unsupported ABIs excluded rather than silently bundled.
-4. Test and release layer: automated Android builds and device/game compatibility tests.
+1. Application Android : bibliothèque, paramètres, permissions, sélecteur de fichiers et diagnostics.
+2. Couche d'intégration : adaptateurs isolés pour les moteurs open source dont les licences et prérequis sont compatibles.
+3. Compilation native : bibliothèques séparées par ABI, sans inclure silencieusement des binaires incompatibles.
+4. Qualité : tests automatisés et essais sur appareils réels.
 
-## Current implementation
+## Fonctions présentes dans l'application
 
-The Android app shell currently includes:
+- Diagnostics de la version Android, des ABI prises en charge et de la mémoire.
+- Sélection de plusieurs fichiers avec le sélecteur de documents Android.
+- Bibliothèque locale conservée entre les lancements lorsque l'accès persistant est accordé.
+- Reconnaissance indicative des extensions 3DS (`.3ds`, `.cia`, `.cxi`, `.3dsx`) et DS (`.nds`).
+- Filtres Tous, 3DS, DS et Autres.
+- Effacement confirmé de la liste et des permissions de lecture détenues par l'application, sans supprimer les fichiers originaux.
 
-- Device diagnostics for Android version, supported ABIs, and memory.
-- Multi-file selection through Android's document picker.
-- A local game list that is saved between app launches when persistent file access is granted.
-- Extension-based labels for common 3DS formats (`.3ds`, `.cia`, `.cxi`, `.3dsx`) and DS (`.nds`).
-- Filters for all entries, 3DS, DS, and unknown formats.
-- A confirmed clear-library action that removes saved entries and app-held read permissions without deleting original game files.
+La catégorie d'un jeu est déduite du nom et de son extension seulement. L'application ne vérifie pas le contenu, ne déchiffre pas les fichiers et ne lance pas encore les jeux.
 
-**Important:** file types are inferred from filenames only. The app does not validate game contents, decrypt files, or launch games.
+## État du développement
 
-## Development status
+La base Android, les contrats d'interface des futurs moteurs et le workflow GitHub Actions sont présents dans le dépôt.
 
-The Android foundation and GitHub Actions workflow are present. The workflow is configured to run unit tests, build a debug APK, and upload it as an artifact. A successful build or test run must be confirmed in the Actions tab; repository code alone does not prove that CI passed.
+Le workflow est configuré pour exécuter les tests unitaires, construire une APK debug et publier cette APK comme artefact. **La compilation et les tests ne sont considérés comme réussis qu'après vérification d'une exécution verte dans l'onglet Actions.** Le code du workflow ne prouve pas à lui seul qu'une compilation a réussi.
 
-No working Nintendo 3DS or Nintendo DS emulation core is integrated yet, so this is not a playable emulator APK.
+Aucun moteur Nintendo 3DS ou Nintendo DS fonctionnel n'est actuellement intégré. Le projet n'est donc pas encore un émulateur jouable.
 
-## Build
+## Lancer une compilation
 
-Open the repository's **Actions** tab, select **Android build**, and run **Run workflow** on the `main` branch. After a successful run, open that run and download the `nexus-3x-debug-apk` artifact. If the workflow fails, inspect its logs before treating the APK as buildable.
+1. Ouvrir l'onglet **Actions** du dépôt GitHub.
+2. Sélectionner le workflow **Android build**.
+3. Choisir **Run workflow** sur la branche `main`.
+4. Attendre la fin de l'exécution et vérifier que les étapes de tests et de compilation sont vertes.
+5. Si le workflow réussit, télécharger l'artefact `nexus-3x-debug-apk` depuis cette exécution.
 
-## Legal and licensing
+En cas d'échec, consulter les journaux du workflow avant de considérer l'APK comme compilable.
 
-Before integrating any third-party emulation core, review its current license, notices, source obligations, and compatibility with this project's distribution model. Do not include copyrighted game ROMs, firmware, keys, or proprietary assets.
+## Tests sur appareil
 
-## Build
+Consulter [le plan de tests Android](docs/DEVICE_TEST_PLAN.md) pour vérifier la bibliothèque, les permissions, les diagnostics et les essais à effectuer avant toute annonce de compatibilité.
 
-The Android project and CI workflow will be added in subsequent commits. A successful CI build will be reported only after the workflow has actually run successfully.
+## Licences et fichiers de jeu
+
+Avant toute intégration d'un moteur tiers, vérifier sa licence exacte, les obligations de redistribution et les notices requises. Ne pas ajouter au dépôt de ROM, firmware, clés ou fichiers propriétaires protégés par le droit d'auteur.
+
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [Étude du moteur 3DS](docs/3DS_CORE_RESEARCH.md)
+- [Liste de contrôle d'intégration](docs/CORE_INTEGRATION_CHECKLIST.md)
+- [Feuille de route](docs/ROADMAP.md)
+- [Plan de tests sur appareil](docs/DEVICE_TEST_PLAN.md)
