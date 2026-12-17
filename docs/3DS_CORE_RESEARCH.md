@@ -72,3 +72,54 @@ Sources à consulter avant toute décision :
 - Borked3DS : https://github.com/Borked3DS/Borked3DS
 
 Aucun code natif de ces projets n'a été copié dans NEXUS 3X. Aucun moteur n'est intégré par cette mise à jour documentaire.
+
+
+## Recherche élargie : Panda3DS et Mikage (17 décembre 2026)
+
+### Panda3DS / Pandroid
+
+Sources officielles :
+- Site de téléchargement : https://panda3ds.com/download.html
+- FAQ : https://panda3ds.com/faq.html
+- Dépôt : https://github.com/wheremyfoodat/Panda3DS
+
+Constats :
+- Le site officiel propose une version Android explicitement étiquetée ARM64.
+- La FAQ précise que Pandroid est encore en développement précoce et que compatibilité et performances peuvent varier.
+- Le projet est sous GPLv3.
+- Aucune version Android ARM32 n'est annoncée dans la matrice officielle consultée.
+
+Décision : candidat à surveiller pour une éventuelle variante ARM64 expérimentale, mais **pas une solution pour l'itel A06 32 bits**. Son état précoce ne permet pas non plus de promettre une bonne compatibilité des jeux.
+
+### Mikage
+
+Sources officielles :
+- FAQ : https://mikage.app/faq/
+- Site du projet : https://mikage.app/
+
+Constats :
+- Mikage est un projet de recherche 3DS avec une édition développeur annoncée.
+- La FAQ précise que l'émulateur n'est pas disponible en téléchargement public général et que les exigences matérielles seront annoncées ultérieurement.
+- Les informations publiques ne démontrent pas la disponibilité d'un binaire Android ARM32 prêt à intégrer.
+
+Décision : ne pas sélectionner Mikage comme dépendance distribuable de NEXUS 3X tant qu'un accès développeur autorisé, une licence d'intégration claire, les sources nécessaires et une cible ARM32 vérifiable ne sont pas disponibles.
+
+### Citra et Citra MMJ
+
+Les forks historiques peuvent être utiles pour comprendre le code et les anciennes stratégies Android, mais une ancienne APK ou un fork non maintenu ne suffit pas à établir un support ARM32 fiable. Il faut vérifier la configuration ABI exacte, les instructions de compilation actuelles, les dépendances natives et la maintenance du fork choisi. Aucune version Citra/Citra MMJ ARM32 n'est approuvée dans cette étude.
+
+## Tableau de décision après recherche élargie
+
+| Projet | Preuve Android ARM64 | Preuve Android ARM32 maintenue | Décision |
+|---|---|---|---|
+| Azahar | Oui, documentation et artefact ARM64 | Non identifiée | Candidat ARM64 à auditer |
+| Borked3DS | Oui, prérequis Android 64 bits | Non identifiée | Pas pour ARM32 |
+| Panda3DS / Pandroid | Oui, téléchargement officiel ARM64 | Non annoncée | Surveiller ARM64 ; pas ARM32 |
+| Mikage | Projet Android / édition développeur, pas de binaire public général | Non identifiée | Pas intégrable actuellement |
+| Citra MMJ / forks historiques | À vérifier selon chaque fork | Aucune preuve maintenue validée | Non approuvé |
+
+## Conclusion de faisabilité
+
+À cette date, la recherche élargie n'a toujours pas trouvé de moteur Nintendo 3DS Android ARM32 maintenu et officiellement documenté, avec une chaîne de compilation et un binaire vérifiables. Il serait trompeur de promettre que NEXUS 3X pourra exécuter la 3DS sur un Android 32 bits de 2 Go avec les moteurs actuellement validés.
+
+Le travail réaliste est de conserver la compatibilité de l'application avec les appareils ARM32, de poursuivre l'étude d'un cœur ARM32 seulement si une preuve technique apparaît, et de développer séparément une voie ARM64 expérimentale. Le support DS doit faire l'objet d'une étude distincte ; un moteur DS ARM32 pourrait apporter une première fonction d'émulation plus réaliste sur la cible faible, sans garantir la 3DS.
