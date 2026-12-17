@@ -473,7 +473,6 @@ class MainActivity : Activity() {
                 val item = json.optJSONObject(index) ?: continue
                 val uriText = item.optString("uri")
                 val name = item.optString("name", "Fichier sans nom")
-                if (uriText !in grantedUris) continue
                 val uri = Uri.parse(uriText)
                 val localFile = item.optString("localPath").takeIf { it.isNotBlank() && it != "null" }
                     ?.let(::validatedPrivateGameFile)
