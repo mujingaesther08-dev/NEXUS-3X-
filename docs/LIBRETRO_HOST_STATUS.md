@@ -14,9 +14,13 @@ Le dépôt contient désormais une première passerelle native expérimentale :
 
 Cette tranche est un **chargeur de cœur minimal**, pas encore un émulateur utilisable :
 - aucun cœur Azahar n'est livré dans l'APK ;
-- des callbacks de base sont maintenant enregistrés avant `retro_init` : vidéo, audio, entrée et environnement ;
-- les callbacks vidéo/audio sont encore des bouchons : aucune image ni aucun son n'est rendu ;
-- l'entrée retourne toujours un état neutre ;
+- les callbacks vidéo, audio, entrée et environnement sont enregistrés avant `retro_init` ;
+- la vidéo XRGB8888 est copiée dans un tampon borné (maximum 1920 × 1080 pixels) récupérable depuis Kotlin ;
+- l'audio PCM stéréo est placé dans une file bornée et récupérable par blocs ;
+- les états de boutons peuvent être transmis depuis Kotlin au callback d'entrée ;
+- le pont n'accepte actuellement que le format de pixel XRGB8888.
+- les données vidéo/audio sont accessibles à Kotlin, mais aucun rendu Surface/Canvas ni AudioTrack n'est encore raccordé ;
+- les commandes tactiles ne sont pas encore présentées dans l'interface ;
 - aucun jeu n'est chargé ou exécuté ;
 - aucun rendu des deux écrans 3DS n'est fourni ;
 - le cycle de vie Android, les sauvegardes et les contrôleurs ne sont pas connectés ;
@@ -28,7 +32,8 @@ Le chargeur ne doit pas être appelé avec un fichier provenant d'une source inc
 
 1. Faire réussir la compilation CI avec NDK/CMake et corriger les erreurs éventuelles.
 2. Ajouter un test natif contrôlé avec une petite bibliothèque Libretro de test, sans jeu commercial ni firmware.
-3. Remplacer les callbacks temporaires par une vraie file vidéo, un moteur audio et une lecture des contrôleurs ; compléter les commandes d'environnement requises par le cœur.
+3. Connecter les tampons aux composants Android Surface/Canvas et AudioTrack, puis ajouter les commandes tactiles ;
+4. Compléter les commandes d'environnement requises par le cœur et valider le comportement avec un cœur de test.
 4. Créer le rendu Android et la gestion de la surface graphique.
 5. Vérifier les obligations de licence et la provenance du cœur Azahar.
 6. Charger le cœur Azahar 64 bits uniquement sur un appareil ARM64 réel.
