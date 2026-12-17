@@ -26,4 +26,16 @@ class GameFileClassifierTest {
     fun keepsOnlyTheFileNameFromAPath() {
         assertEquals("game.nds", GameFileClassifier.classify("folder/subfolder/game.nds").displayName)
     }
+    @Test
+    fun handlesWindowsStylePathsAndSurroundingWhitespace() {
+        assertEquals(
+            "game.nds",
+            GameFileClassifier.classify("  C:\\games\\pokemon\\game.nds  ").displayName
+        )
+        assertEquals(
+            GamePlatform.NINTENDO_DS,
+            GameFileClassifier.classify("  C:\\games\\pokemon\\game.nds  ").platform
+        )
+    }
+
 }
