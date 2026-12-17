@@ -21,7 +21,9 @@ object GameFileClassifier {
     private val nintendoDsExtensions = setOf("nds")
 
     fun classify(displayName: String): GameFileInfo {
-        val cleanName = displayName.trim().substringAfterLast('/').substringAfterLast('\\\\')
+        val cleanName = displayName.trim()
+            .substringAfterLast('/')
+            .substringAfterLast('\\')
         val extension = cleanName.substringAfterLast('.', "").lowercase()
         val platform = when (extension) {
             in nintendo3dsExtensions -> GamePlatform.NINTENDO_3DS
