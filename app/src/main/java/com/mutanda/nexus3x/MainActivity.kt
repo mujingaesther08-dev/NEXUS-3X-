@@ -12,7 +12,6 @@ import android.os.Bundle
 import android.provider.OpenableColumns
 import org.json.JSONArray
 import org.json.JSONObject
-import android.text.method.ScrollingMovementMethod
 import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
@@ -28,7 +27,7 @@ import com.mutanda.nexus3x.core.DeviceProfile
 
 class MainActivity : Activity() {
     private lateinit var selectionStatus: TextView
-    private lateinit var libraryContent: TextView
+    private lateinit var libraryContent: LinearLayout
     private val libraryEntries = linkedMapOf<String, LibraryEntry>()
     private var activeFilter: GamePlatform? = null
 
@@ -97,11 +96,6 @@ class MainActivity : Activity() {
             setLineSpacing(6f, 1f)
         }
 
-        val launchDsButton = Button(this).apply {
-            text = "Choisir un jeu DS à ouvrir dans melonDS"
-            setOnClickListener { chooseDsGameToLaunch() }
-        }
-
         val chooseButton = Button(this).apply {
             text = "Ajouter un ou plusieurs jeux"
             setOnClickListener { openGamePicker() }
@@ -139,11 +133,9 @@ class MainActivity : Activity() {
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         }
 
-        libraryContent = TextView(this).apply {
-            text = "Ta bibliothèque est vide. Ajoute des fichiers de jeu pour les répertorier ici."
-            textSize = 14f
-            setLineSpacing(5f, 1f)
-            movementMethod = ScrollingMovementMethod()
+        libraryContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 8, 0, 16)
         }
 
         val libraryScroll = ScrollView(this).apply {
@@ -154,7 +146,6 @@ class MainActivity : Activity() {
         root.addView(subtitle)
         root.addView(details)
         root.addView(chooseButton)
-        root.addView(launchDsButton)
         root.addView(selectionStatus)
         root.addView(libraryTitle)
         root.addView(Button(this).apply {
@@ -169,25 +160,6 @@ class MainActivity : Activity() {
 
         restoreLibrary()
         refreshLibrary()
-    }
-
-    private fun chooseDsGameToLaunch() {
-        val dsEntries = libraryEntries.values.filter {
-            it.fileInfo.platform == GamePlatform.NINTENDO_DS
-        }
-        if (dsEntries.isEmpty()) {
-            selectionStatus.text = "Aucun jeu Nintendo DS (.nds) dans la bibliothèque."
-            return
-        }
-
-        val labels = dsEntries.map { it.fileInfo.displayName }.toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle("Choisir un jeu Nintendo DS")
-            .setItems(labels) { _, which ->
-                launchDsGame(dsEntries[which])
-            }
-            .setNegativeButton("Annuler", null)
-            .show()
     }
 
     private fun launchDsGame(entry: LibraryEntry) {
@@ -312,8 +284,9 @@ class MainActivity : Activity() {
     }
 
     private fun refreshLibrary() {
+        libraryContent.removeAllViews()
         if (libraryEntries.isEmpty()) {
-            libraryContent.text = "Ta bibliothèque est vide. Ajoute des fichiers de jeu pour les répertorier ici."
+            addLibraryMessage("Ta bibliothèque est vide. Ajoute des fichiers de jeu pour les répertorier ici.")
             return
         }
 
@@ -321,19 +294,59 @@ class MainActivity : Activity() {
             activeFilter == null || entry.fileInfo.platform == activeFilter
         }
         if (filteredEntries.isEmpty()) {
-            libraryContent.text = "Aucun fichier dans cette catégorie.\n\nTotal dans la bibliothèque : ${libraryEntries.size}."
+            addLibraryMessage("Aucun fichier dans cette catégorie. Total : ${libraryEntries.size}.")
             return
         }
 
-        libraryContent.text = filteredEntries.mapIndexed { index, entry ->
+        filteredEntries.forEachIndexed { index, entry ->
             val platformLabel = when (entry.fileInfo.platform) {
                 GamePlatform.NINTENDO_3DS -> "Nintendo 3DS"
                 GamePlatform.NINTENDO_DS -> "Nintendo DS"
                 GamePlatform.UNKNOWN -> "Format inconnu"
             }
-            "${index + 1}. ${entry.fileInfo.displayName}\n   $platformLabel"
-        }.joinToString("\n\n") +
-            "\n\nAffichés : ${filteredEntries.size} / ${libraryEntries.size} fichier(s).\nLes jeux sont répertoriés, mais aucun ne peut encore être lancé."
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(12, 12, 12, 12)
+            }
+            item.addView(TextView(this).apply {
+                text = "${index + 1}. ${entry.fileInfo.displayName}"
+                textSize = 16f
+            })
+            item.addView(TextView(this).apply {
+                text = platformLabel
+                textSize = 13f
+                setPadding(0, 4, 0, 4)
+            })
+
+            when (entry.fileInfo.platform) {
+                GamePlatform.NINTENDO_DS -> item.addView(Button(this).apply {
+                    text = "Ouvrir dans melonDS"
+                    setOnClickListener { launchDsGame(entry) }
+                })
+                GamePlatform.NINTENDO_3DS -> item.addView(TextView(this).apply {
+                    text = "Moteur 3DS non intégré — lancement indisponible"
+                    textSize = 13f
+                })
+                GamePlatform.UNKNOWN -> item.addView(TextView(this).apply {
+                    text = "Format non reconnu — lancement indisponible"
+                    textSize = 13f
+                })
+            }
+            libraryContent.addView(item, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ))
+        }
+
+        addLibraryMessage("Affichés : ${filteredEntries.size} / ${libraryEntries.size} fichier(s).")
+    }
+
+    private fun addLibraryMessage(message: String) {
+        libraryContent.addView(TextView(this).apply {
+            text = message
+            textSize = 14f
+            setPadding(8, 12, 8, 12)
+        })
     }
 
     private fun restoreLibrary() {
