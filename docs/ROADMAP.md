@@ -17,7 +17,7 @@
 ### P1 — Faisabilité du moteur 3DS
 - [x] Identifier Azahar comme candidat open source à étudier.
 - [x] Documenter que ses prérequis Android officiels sont 64 bits, Android 10+, Snapdragon 835 ou mieux et GPU OpenGL ES 3.2 ou Vulkan 1.1.
-- [ ] Auditer la version amont précise, ses sous-modules, dépendances et licences.
+- [ ] Auditer une révision amont précise, ses sous-modules, dépendances et licences (recherche documentaire effectuée, audit d'intégration non terminé).
 - [ ] Préparer une variante expérimentale ARM64 uniquement après validation de l'audit.
 - [ ] Mesurer le démarrage et les performances sur un appareil 64 bits réel.
 - [ ] Étudier séparément une voie ARM32 si un moteur maintenu et documenté est identifié.
