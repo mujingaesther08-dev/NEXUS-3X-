@@ -15,7 +15,7 @@ class GameContentImporterTest {
         val directory = Files.createTempDirectory("nexus-import-test").toFile()
         val bytes = byteArrayOf(1, 2, 3, 4)
         try {
-            val result = GameContentImporter.import(
+            val result = GameContentImporter.copyToPrivateStorage(
                 ByteArrayInputStream(bytes), directory, "pokemon.nds"
             )
             assertTrue(result.isFile)
@@ -31,7 +31,7 @@ class GameContentImporterTest {
         val directory = Files.createTempDirectory("nexus-import-test").toFile()
         try {
             File(directory, "game.3ds").writeBytes(byteArrayOf(9))
-            val result = GameContentImporter.import(
+            val result = GameContentImporter.copyToPrivateStorage(
                 ByteArrayInputStream(byteArrayOf(1, 2)), directory, "game.3ds"
             )
             assertTrue(result.name == "game (2).3ds")
@@ -46,7 +46,7 @@ class GameContentImporterTest {
         val directory = Files.createTempDirectory("nexus-import-test").toFile()
         try {
             try {
-                GameContentImporter.import(
+                GameContentImporter.copyToPrivateStorage(
                     ByteArrayInputStream(byteArrayOf(1, 2, 3)), directory, "large.nds", 2
                 )
                 throw AssertionError("Expected IOException")
@@ -63,7 +63,7 @@ class GameContentImporterTest {
         val directory = Files.createTempDirectory("nexus-import-test").toFile()
         try {
             try {
-                GameContentImporter.import(
+                GameContentImporter.copyToPrivateStorage(
                     ByteArrayInputStream(byteArrayOf()), directory, "empty.nds"
                 )
                 throw AssertionError("Expected IOException")
@@ -79,7 +79,7 @@ class GameContentImporterTest {
     fun sanitizesPathComponentsFromDisplayName() {
         val directory = Files.createTempDirectory("nexus-import-test").toFile()
         try {
-            val result = GameContentImporter.import(
+            val result = GameContentImporter.copyToPrivateStorage(
                 ByteArrayInputStream(byteArrayOf(7)), directory, "../../unsafe name.nds"
             )
             assertFalse(result.name.contains('/'))
