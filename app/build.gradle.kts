@@ -13,6 +13,13 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+
+        // Keep the future native-core package focused on the two ARM
+        // architectures targeted by NEXUS 3X. This does not provide a
+        // native emulator core; each core must still supply both binaries.
+        ndk {
+            abiFilters += listOf("armeabi-v7a", "arm64-v8a")
+        }
     }
 
     compileOptions {
