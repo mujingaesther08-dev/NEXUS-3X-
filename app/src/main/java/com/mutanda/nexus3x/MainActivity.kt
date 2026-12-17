@@ -36,7 +36,8 @@ class MainActivity : Activity() {
     private data class LibraryEntry(
         val uri: Uri,
         val fileInfo: GameFileInfo,
-        val sizeBytes: Long?
+        val sizeBytes: Long?,
+        val localFile: java.io.File? = null
     )
 
     private data class DocumentMetadata(
@@ -214,6 +215,10 @@ class MainActivity : Activity() {
      * La copie s'effectue hors du thread UI et ne supprime jamais le fichier source.
      */
     private fun prepareGameForCore(entry: LibraryEntry) {
+        if (entry.localFile?.isFile == true) {
+            selectionStatus.text = "Copie déjà prête : ${entry.localFile.absolutePath}"
+            return
+        }
         selectionStatus.text = "Copie de ${entry.fileInfo.displayName} en cours…"
         Thread {
             val result = try {
@@ -236,8 +241,11 @@ class MainActivity : Activity() {
             }
             runOnUiThread {
                 if (!isFinishing) {
+                    libraryEntries[entry.uri.toString()] = entry.copy(localFile = result)
+                    saveLibrary()
+                    refreshLibrary()
                     selectionStatus.text =
-                        "Copie prête : ${result.name}. Fichier privé : ${result.absolutePath}. Le moteur n'est pas encore raccordé à ce bouton."
+                        "Copie prête et enregistrée : ${result.absolutePath}. Le moteur n'est pas encore raccordé à ce bouton."
                 }
             }
         }.start()
@@ -329,6 +337,7 @@ class MainActivity : Activity() {
                 put("uri", entry.uri.toString())
                 put("name", entry.fileInfo.displayName)
                 put("sizeBytes", entry.sizeBytes ?: JSONObject.NULL)
+                put("localPath", entry.localFile?.absolutePath ?: JSONObject.NULL)
             })
         }
         getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE).edit()
@@ -380,13 +389,20 @@ class MainActivity : Activity() {
                 textSize = 13f
                 setPadding(0, 4, 0, 2)
             })
-            val isReadable = canReadGameFile(entry.uri)
+            val isReadable = entry.localFile?.isFile == true || canReadGameFile(entry.uri)
             item.addView(TextView(this).apply {
-                val readableSize = entry.sizeBytes?.let { Formatter.formatFileSize(this@MainActivity, it) } ?: "Inconnue"
+                val readableSize = (entry.localFile?.takeIf { it.isFile }?.length() ?: entry.sizeBytes)
+                    ?.let { Formatter.formatFileSize(this@MainActivity, it) } ?: "Inconnue"
                 text = "Taille du fichier : $readableSize"
                 textSize = 12f
                 setPadding(0, 0, 0, 2)
             })
+            if (entry.localFile?.isFile == true) {
+                item.addView(TextView(this).apply {
+                    text = "Copie privée prête"
+                    textSize = 12f
+                })
+            }
             val preflight = GamePreflightValidator.validate(
                 entry.fileInfo.platform,
                 isReadable,
@@ -459,14 +475,38 @@ class MainActivity : Activity() {
                 val name = item.optString("name", "Fichier sans nom")
                 if (uriText !in grantedUris) continue
                 val uri = Uri.parse(uriText)
+                val localFile = item.optString("localPath").takeIf { it.isNotBlank() && it != "null" }
+                    ?.let(::validatedPrivateGameFile)
+                if (uriText !in grantedUris && localFile == null) continue
                 val sizeBytes = if (item.has("sizeBytes") && !item.isNull("sizeBytes")) {
                     item.optLong("sizeBytes").takeIf { it >= 0L }
                 } else null
-                libraryEntries[uriText] = LibraryEntry(uri, GameFileClassifier.classify(name), sizeBytes)
+                libraryEntries[uriText] = LibraryEntry(
+                    uri, GameFileClassifier.classify(name), sizeBytes, localFile
+                )
             }
         } catch (_: Exception) {
             // Une préférence endommagée ne doit pas empêcher l'ouverture de l'application.
             libraryEntries.clear()
+        }
+    }
+
+    /**
+     * Accepte uniquement les copies présentes dans le dossier privé games/.
+     * Les chemins enregistrés dans les préférences ne sont pas considérés fiables.
+     */
+    private fun validatedPrivateGameFile(path: String): java.io.File? {
+        return try {
+            val gamesDirectory = java.io.File(filesDir, "games").canonicalFile
+            val candidate = java.io.File(path).canonicalFile
+            val prefix = gamesDirectory.path + java.io.File.separator
+            candidate.takeIf {
+                it.path.startsWith(prefix) && it.isFile && it.canRead()
+            }
+        } catch (_: java.io.IOException) {
+            null
+        } catch (_: SecurityException) {
+            null
         }
     }
 
