@@ -29,6 +29,7 @@ enum class LibretroSessionState {
  */
 class LibretroSessionManager(
     private val api: LibretroCoreApi,
+    private val pathPolicy: LibretroPathPolicy,
     private val worker: ExecutorService = Executors.newSingleThreadExecutor()
 ) : Closeable {
     @Volatile
@@ -54,16 +55,17 @@ class LibretroSessionManager(
         state = LibretroSessionState.LOADING_CORE
         worker.execute {
             try {
-                check(corePath.isNotBlank() && gamePath.isNotBlank()) { "Chemin du cœur ou du jeu absent." }
+                val trustedCoreFile = pathPolicy.validateCore(corePath)
+                val privateGameFile = pathPolicy.validateGame(gamePath)
                 check(!disposed) { "Ouverture annulée." }
-                check(api.loadCore(corePath) != 0) { "Le chargement du cœur Libretro a échoué." }
+                check(api.loadCore(trustedCoreFile.absolutePath) != 0) { "Le chargement du cœur Libretro a échoué." }
                 coreLoaded = true
                 check(!disposed) { "Ouverture annulée." }
                 check(api.initialize()) { "L'initialisation du cœur a échoué." }
                 check(!disposed) { "Ouverture annulée." }
                 state = LibretroSessionState.CORE_READY
                 state = LibretroSessionState.LOADING_GAME
-                check(api.loadGame(gamePath)) { "Le cœur a refusé le fichier de jeu." }
+                check(api.loadGame(privateGameFile.absolutePath)) { "Le cœur a refusé le fichier de jeu." }
                 gameLoaded = true
                 check(!disposed) { "Ouverture annulée." }
                 state = LibretroSessionState.GAME_READY
