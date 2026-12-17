@@ -42,7 +42,7 @@ class LibretroSessionManagerTest {
             done.countDown()
         }
         assertTrue(done.await(3, TimeUnit.SECONDS))
-        assertEquals(LibretroSessionState.GAME_READY, manager.state)
+        assertEquals(LibretroManagedSessionState.GAME_READY, manager.state)
         assertEquals(listOf("loadCore", "initialize", "loadGame"), api.calls)
         manager.close()
         fixture.cleanup()
@@ -69,7 +69,7 @@ class LibretroSessionManagerTest {
         }
         assertTrue(done.await(3, TimeUnit.SECONDS))
         assertTrue(api.calls.contains("closeCore"))
-        assertEquals(LibretroSessionState.ERROR, manager.state)
+        assertEquals(LibretroManagedSessionState.ERROR, manager.state)
         manager.close()
         fixture.cleanup()
     }
@@ -86,7 +86,7 @@ class LibretroSessionManagerTest {
         assertTrue(manager.start(60) { frame.countDown() })
         assertTrue(frame.await(3, TimeUnit.SECONDS))
         assertTrue(manager.pause())
-        assertEquals(LibretroSessionState.PAUSED, manager.state)
+        assertEquals(LibretroManagedSessionState.PAUSED, manager.state)
         manager.close()
         fixture.cleanup()
     }
