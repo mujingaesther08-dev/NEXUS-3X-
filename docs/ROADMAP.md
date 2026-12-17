@@ -77,3 +77,17 @@ Le README officiel précise que la version Android nécessite un système 64 bit
 - [ ] Charger le cœur dans un module ARM64 isolé et tester sur un appareil réel.
 
 Détails : [audit des publications Azahar](AZAHAR_RELEASE_AUDIT.md). Cet audit ne constitue pas une intégration du moteur. Aucun cœur 3DS ARM32 n'est confirmé.
+
+
+## Audit Libretro Azahar 2127.1.1 — résultat technique
+
+- [x] Lire le workflow Libretro de la révision stable 2127.1.1.
+- [x] Confirmer que la cible Android du workflow est exclusivement `arm64-v8a`.
+- [x] Relever NDK 29.0.14206865, CMake 3.30.3 et la cible `azahar_libretro`.
+- [x] Confirmer que l'archive publiée est un cœur Libretro natif, pas une dépendance Gradle/AAR.
+- [ ] Télécharger et inspecter le ZIP (contenu, ELF, dépendances, hash local).
+- [ ] Concevoir et tester un hôte Libretro Android autonome.
+- [ ] Intégrer le cœur uniquement après audit des licences et test de chargement sur ARM64.
+- [ ] Réaliser des tests de jeux réels, de rendu double écran, audio, commandes et sauvegardes.
+
+L'architecture requise et les sources amont sont détaillées dans [AZAHAR_RELEASE_AUDIT.md](AZAHAR_RELEASE_AUDIT.md). Aucun moteur n'est encore intégré.
