@@ -321,6 +321,9 @@ class MainActivity : Activity() {
                 val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                 if (index >= 0) cursor.getString(index) else null
             } else null
+        } catch (_: Exception) {
+            // Un fournisseur de documents défaillant ne doit pas faire planter l'ajout.
+            null
         } finally {
             cursor?.close()
         }
