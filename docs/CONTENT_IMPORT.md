@@ -14,9 +14,11 @@ transmise directement à `retro_load_game`.
 - Écriture dans un fichier temporaire puis renommage après copie complète.
 - Suppression du fichier temporaire en cas d'erreur.
 
-L'importateur est une brique utilitaire testée. Il ne signifie pas encore que
-l'interface appelle le moteur natif : il reste à raccorder cette copie à un
-travailleur Android, puis à vérifier le chemin local avant d'appeler le pont JNI.
+L'interface de la bibliothèque propose désormais « Préparer une copie locale »
+pour les fichiers DS et 3DS. La copie s'effectue sur un thread de travail et
+affiche le chemin privé obtenu. Ce bouton ne lance pas encore le moteur natif ;
+le pont JNI doit encore être raccordé à un cycle de vie de jeu et testé avec un
+cœur Libretro compatible.
 
 ## Sécurité et limites
 
