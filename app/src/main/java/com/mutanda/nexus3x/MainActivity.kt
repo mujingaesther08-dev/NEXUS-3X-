@@ -28,6 +28,7 @@ class MainActivity : Activity() {
     private lateinit var selectionStatus: TextView
     private lateinit var libraryContent: TextView
     private val libraryEntries = linkedMapOf<String, LibraryEntry>()
+    private var activeFilter: GamePlatform? = null
 
     private data class LibraryEntry(
         val uri: Uri,
@@ -128,6 +129,7 @@ class MainActivity : Activity() {
         root.addView(chooseButton)
         root.addView(selectionStatus)
         root.addView(libraryTitle)
+        root.addView(filterRow)
         root.addView(libraryScroll, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
@@ -212,7 +214,15 @@ class MainActivity : Activity() {
             return
         }
 
-        libraryContent.text = libraryEntries.values.mapIndexed { index, entry ->
+        val filteredEntries = libraryEntries.values.filter { entry ->
+            activeFilter == null || entry.fileInfo.platform == activeFilter
+        }
+        if (filteredEntries.isEmpty()) {
+            libraryContent.text = "Aucun fichier dans cette catégorie.\n\nTotal dans la bibliothèque : ${libraryEntries.size}."
+            return
+        }
+
+        libraryContent.text = filteredEntries.mapIndexed { index, entry ->
             val platformLabel = when (entry.fileInfo.platform) {
                 GamePlatform.NINTENDO_3DS -> "Nintendo 3DS"
                 GamePlatform.NINTENDO_DS -> "Nintendo DS"
@@ -220,7 +230,7 @@ class MainActivity : Activity() {
             }
             "${index + 1}. ${entry.fileInfo.displayName}\n   $platformLabel"
         }.joinToString("\n\n") +
-            "\n\nTotal : ${libraryEntries.size} fichier(s).\nLes jeux sont répertoriés, mais aucun ne peut encore être lancé."
+            "\n\nAffichés : ${filteredEntries.size} / ${libraryEntries.size} fichier(s).\nLes jeux sont répertoriés, mais aucun ne peut encore être lancé."
     }
 
     private fun restoreLibrary() {
