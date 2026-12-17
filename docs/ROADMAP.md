@@ -65,3 +65,15 @@
 Azahar : https://github.com/azahar-emu/azahar
 
 Le README officiel précise que la version Android nécessite un système 64 bits, Android 10+, un Snapdragon 835 ou supérieur et un GPU OpenGL ES 3.2 ou Vulkan 1.1. Cela exclut toute promesse de support Android 32 bits fondée sur ce candidat.
+
+
+## Audit de publication Azahar — 17 décembre 2026
+
+- [x] Identifier une référence stable récente : Azahar 2127.1.1.
+- [x] Relever l'artefact officiel Libretro Android ARM64 et son SHA-256 publié.
+- [x] Distinguer la version Alpha 2128.0 de la référence stable ; ne pas utiliser l'alpha comme base de production.
+- [ ] Télécharger et vérifier l'archive, inspecter ses bibliothèques natives et dépendances.
+- [ ] Vérifier les obligations GPLv3 et préparer les notices/source correspondantes.
+- [ ] Charger le cœur dans un module ARM64 isolé et tester sur un appareil réel.
+
+Détails : [audit des publications Azahar](AZAHAR_RELEASE_AUDIT.md). Cet audit ne constitue pas une intégration du moteur. Aucun cœur 3DS ARM32 n'est confirmé.
