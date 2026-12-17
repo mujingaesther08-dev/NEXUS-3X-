@@ -2,6 +2,7 @@ package com.mutanda.nexus3x
 
 import android.app.Activity
 import android.app.ActivityManager
+import android.app.AlertDialog
 import android.content.Intent
 import android.database.Cursor
 import android.net.Uri
@@ -149,6 +150,10 @@ class MainActivity : Activity() {
         root.addView(chooseButton)
         root.addView(selectionStatus)
         root.addView(libraryTitle)
+        root.addView(Button(this).apply {
+            text = "Vider la bibliothèque"
+            setOnClickListener { confirmClearLibrary() }
+        })
         root.addView(filterRow)
         root.addView(libraryScroll, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
@@ -203,6 +208,38 @@ class MainActivity : Activity() {
         }
         saveLibrary()
         refreshLibrary()
+    }
+
+    private fun confirmClearLibrary() {
+        if (libraryEntries.isEmpty()) {
+            selectionStatus.text = "La bibliothèque est déjà vide."
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Vider la bibliothèque ?")
+            .setMessage("Les références aux jeux seront retirées de NEXUS 3X. Les fichiers originaux ne seront pas supprimés.")
+            .setNegativeButton("Annuler", null)
+            .setPositiveButton("Vider") { _, _ -> clearLibrary() }
+            .show()
+    }
+
+    private fun clearLibrary() {
+        val persistedPermissions = contentResolver.persistedUriPermissions
+            .filter { permission -> libraryEntries.values.any { it.uri == permission.uri } }
+        persistedPermissions.forEach { permission ->
+            try {
+                contentResolver.releasePersistableUriPermission(
+                    permission.uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: SecurityException) {
+                // La suppression de la liste continue même si un fournisseur refuse la révocation.
+            }
+        }
+        libraryEntries.clear()
+        saveLibrary()
+        refreshLibrary()
+        selectionStatus.text = "Bibliothèque vidée. Les fichiers originaux sont conservés sur ton appareil."
     }
 
     private fun saveLibrary() {
