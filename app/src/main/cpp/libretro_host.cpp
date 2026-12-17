@@ -15,6 +15,9 @@ std::mutex core_mutex;
 std::mutex data_mutex;
 void* core_handle = nullptr;
 using VoidFn = void (*)();
+struct RetroGameInfo { const char* path; const void* data; std::size_t size; const char* meta; };
+using LoadGameFn = bool (*)(const RetroGameInfo*);
+using UnloadGameFn = void (*)();
 using SetEnvironmentFn = void (*)(bool (*)(unsigned, void*));
 using SetVideoFn = void (*)(void (*)(const void*, unsigned, unsigned, std::size_t));
 using SetAudioFn = void (*)(void (*)(std::int16_t, std::int16_t));
@@ -24,6 +27,9 @@ using SetInputStateFn = void (*)(std::int16_t (*)(unsigned, unsigned, unsigned, 
 
 VoidFn core_init = nullptr;
 VoidFn core_deinit = nullptr;
+VoidFn core_run = nullptr;
+LoadGameFn core_load_game = nullptr;
+UnloadGameFn core_unload_game = nullptr;
 SetEnvironmentFn core_set_environment = nullptr;
 SetVideoFn core_set_video = nullptr;
 SetAudioFn core_set_audio = nullptr;
@@ -31,6 +37,7 @@ SetAudioBatchFn core_set_audio_batch = nullptr;
 SetInputPollFn core_set_input_poll = nullptr;
 SetInputStateFn core_set_input_state = nullptr;
 bool initialized = false;
+bool game_loaded = false;
 
 constexpr unsigned kEnvironmentGetCanDupe = 3;
 constexpr unsigned kEnvironmentSetPixelFormat = 10;
@@ -110,6 +117,9 @@ std::int16_t input_state_callback(unsigned port, unsigned device, unsigned index
 void clear_symbols() {
     core_init = nullptr;
     core_deinit = nullptr;
+    core_run = nullptr;
+    core_load_game = nullptr;
+    core_unload_game = nullptr;
     core_set_environment = nullptr;
     core_set_video = nullptr;
     core_set_audio = nullptr;
@@ -117,6 +127,7 @@ void clear_symbols() {
     core_set_input_poll = nullptr;
     core_set_input_state = nullptr;
     initialized = false;
+    game_loaded = false;
 }
 
 void clear_media_state() {
@@ -161,6 +172,9 @@ Java_com_mutanda_nexus3x_core_LibretroNativeBridge_nativeLoadCore(
     auto version = reinterpret_cast<unsigned (*)()>(dlsym(handle, "retro_api_version"));
     auto init = reinterpret_cast<VoidFn>(dlsym(handle, "retro_init"));
     auto deinit = reinterpret_cast<VoidFn>(dlsym(handle, "retro_deinit"));
+    auto run = reinterpret_cast<VoidFn>(dlsym(handle, "retro_run"));
+    auto load_game = reinterpret_cast<LoadGameFn>(dlsym(handle, "retro_load_game"));
+    auto unload_game = reinterpret_cast<UnloadGameFn>(dlsym(handle, "retro_unload_game"));
     auto register_environment = reinterpret_cast<SetEnvironmentFn>(dlsym(handle, "retro_set_environment"));
     auto register_video = reinterpret_cast<SetVideoFn>(dlsym(handle, "retro_set_video_refresh"));
     auto register_audio = reinterpret_cast<SetAudioFn>(dlsym(handle, "retro_set_audio_sample"));
@@ -168,7 +182,7 @@ Java_com_mutanda_nexus3x_core_LibretroNativeBridge_nativeLoadCore(
     auto register_input_poll = reinterpret_cast<SetInputPollFn>(dlsym(handle, "retro_set_input_poll"));
     auto register_input_state = reinterpret_cast<SetInputStateFn>(dlsym(handle, "retro_set_input_state"));
 
-    if (version == nullptr || init == nullptr || deinit == nullptr ||
+    if (version == nullptr || init == nullptr || deinit == nullptr || run == nullptr ||\n        load_game == nullptr || unload_game == nullptr ||
         register_environment == nullptr || register_video == nullptr ||
         register_audio == nullptr || register_audio_batch == nullptr ||
         register_input_poll == nullptr || register_input_state == nullptr) {
@@ -185,6 +199,9 @@ Java_com_mutanda_nexus3x_core_LibretroNativeBridge_nativeLoadCore(
     core_handle = handle;
     core_init = init;
     core_deinit = deinit;
+    core_run = run;
+    core_load_game = load_game;
+    core_unload_game = unload_game;
     core_set_environment = register_environment;
     core_set_video = register_video;
     core_set_audio = register_audio;
@@ -211,6 +228,58 @@ Java_com_mutanda_nexus3x_core_LibretroNativeBridge_nativeInitialize(
     core_set_input_state(input_state_callback);
     core_init();
     initialized = true;
+    return JNI_TRUE;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_mutanda_nexus3x_core_LibretroNativeBridge_nativeLoadGame(
+    JNIEnv* env, jobject /* thiz */, jstring path) {
+    if (path == nullptr) {
+        throw_illegal_state(env, "Le chemin du jeu est absent.");
+        return JNI_FALSE;
+    }
+    const char* raw_path = env->GetStringUTFChars(path, nullptr);
+    if (raw_path == nullptr) return JNI_FALSE;
+    const std::string game_path(raw_path);
+    env->ReleaseStringUTFChars(path, raw_path);
+
+    std::lock_guard<std::mutex> lock(core_mutex);
+    if (core_handle == nullptr || !initialized || core_load_game == nullptr) {
+        throw_illegal_state(env, "Initialise d'abord un cœur Libretro.");
+        return JNI_FALSE;
+    }
+    if (game_loaded) {
+        throw_illegal_state(env, "Un jeu Libretro est déjà chargé.");
+        return JNI_FALSE;
+    }
+    RetroGameInfo info{game_path.c_str(), nullptr, 0U, nullptr};
+    if (!core_load_game(&info)) return JNI_FALSE;
+    game_loaded = true;
+    clear_media_state();
+    return JNI_TRUE;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_mutanda_nexus3x_core_LibretroNativeBridge_nativeRunFrame(
+    JNIEnv* env, jobject /* thiz */) {
+    std::lock_guard<std::mutex> lock(core_mutex);
+    if (!initialized || !game_loaded || core_handle == nullptr || core_run == nullptr) {
+        throw_illegal_state(env, "Aucun jeu Libretro n'est prêt à être exécuté.");
+        return JNI_FALSE;
+    }
+    // À appeler depuis un thread de travail : retro_run peut bloquer pendant une frame.
+    core_run();
+    return JNI_TRUE;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_mutanda_nexus3x_core_LibretroNativeBridge_nativeUnloadGame(
+    JNIEnv* /* env */, jobject /* thiz */) {
+    std::lock_guard<std::mutex> lock(core_mutex);
+    if (!game_loaded) return JNI_TRUE;
+    if (core_unload_game != nullptr) core_unload_game();
+    game_loaded = false;
+    clear_media_state();
     return JNI_TRUE;
 }
 
@@ -266,7 +335,7 @@ Java_com_mutanda_nexus3x_core_LibretroNativeBridge_nativeClose(
     JNIEnv* /* env */, jobject /* thiz */) {
     std::lock_guard<std::mutex> lock(core_mutex);
     if (core_handle == nullptr) return JNI_TRUE;
-    if (initialized && core_deinit != nullptr) core_deinit();
+    if (game_loaded && core_unload_game != nullptr) core_unload_game();\n    game_loaded = false;\n    if (initialized && core_deinit != nullptr) core_deinit();
     dlclose(core_handle);
     core_handle = nullptr;
     clear_symbols();
