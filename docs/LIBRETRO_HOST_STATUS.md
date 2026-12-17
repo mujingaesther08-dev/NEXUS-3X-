@@ -1,44 +1,39 @@
 # Hôte Libretro NEXUS 3X — première tranche JNI
 
-## Ce qui vient d'être ajouté
+## Éléments présents dans le dépôt
 
-Le dépôt contient désormais une première passerelle native expérimentale :
-- `LibretroNativeBridge.kt` expose trois opérations JNI : charger, initialiser et fermer un cœur.
-- `app/src/main/cpp/libretro_host.cpp` utilise `dlopen` / `dlsym` pour charger une bibliothèque partagée et vérifier les symboles `retro_api_version`, `retro_init` et `retro_deinit`.
-- Le pont refuse une bibliothèque qui n'expose pas ces symboles ou qui ne rapporte pas la version d'API Libretro 1.
+- `LibretroNativeBridge.kt` expose les opérations JNI de chargement, initialisation, lecture vidéo/audio, mise à jour des entrées et fermeture.
+- `app/src/main/cpp/libretro_host.cpp` charge une bibliothèque partagée via `dlopen` / `dlsym` et vérifie les points d'entrée Libretro de base.
 - CMake construit `libnexus_libretro_host.so`.
-- Gradle cible les ABI `armeabi-v7a` et `arm64-v8a`, avec NDK 29.0.14206865 et CMake 3.30.3.
-- GitHub Actions installe maintenant ces outils natifs afin que la compilation vérifie aussi le pont JNI.
+- Gradle cible `armeabi-v7a` et `arm64-v8a` pour le pont NEXUS, avec NDK 29.0.14206865 et CMake 3.30.3.
+- `LibretroVideoFrame.kt` valide les dimensions et la longueur des tableaux vidéo JNI avant leur utilisation.
+- `LibretroVideoFrameTest.kt` couvre les tableaux valides, les dimensions invalides et les données tronquées.
+- `LibretroVideoView.kt` est un composant Android Canvas capable d'afficher une image XRGB8888 validée en conservant ses proportions.
 
 ## Limites actuelles — très importantes
 
-Cette tranche est un **chargeur de cœur minimal**, pas encore un émulateur utilisable :
+Cette tranche est une **base technique expérimentale**, pas encore un émulateur utilisable :
+
 - aucun cœur Azahar n'est livré dans l'APK ;
-- les callbacks vidéo, audio, entrée et environnement sont enregistrés avant `retro_init` ;
-- la vidéo XRGB8888 est copiée dans un tampon borné (maximum 1920 × 1080 pixels) récupérable depuis Kotlin ;
-- l'audio PCM stéréo est placé dans une file bornée et récupérable par blocs ;
-- les états de boutons peuvent être transmis depuis Kotlin au callback d'entrée ;
-- le pont n'accepte actuellement que le format de pixel XRGB8888.
-- les données vidéo/audio sont accessibles à Kotlin, mais aucun rendu Surface/Canvas ni AudioTrack n'est encore raccordé ;
+- aucun jeu n'est chargé et aucune fonction `retro_run()` n'est appelée ;
+- les callbacks vidéo, audio, entrée et environnement sont enregistrés avant `retro_init`, mais l'ensemble du contrat Libretro n'est pas implémenté ;
+- la vue `LibretroVideoView` existe, mais elle n'est pas encore raccordée à une boucle d'émulation ni à l'écran principal ;
+- les échantillons audio sont stockés, mais aucun lecteur Android `AudioTrack` n'est connecté ;
 - les commandes tactiles ne sont pas encore présentées dans l'interface ;
-- aucun jeu n'est chargé ou exécuté ;
-- aucun rendu des deux écrans 3DS n'est fourni ;
-- le cycle de vie Android, les sauvegardes et les contrôleurs ne sont pas connectés ;
-- aucun essai sur appareil réel n'a été effectué.
+- le rendu simultané des deux écrans 3DS, les sauvegardes et le cycle de vie Android ne sont pas gérés ;
+- aucun test sur appareil réel n'a été effectué.
 
-Le chargeur ne doit pas être appelé avec un fichier provenant d'une source inconnue. Le chargement d'une bibliothèque native exécute du code dans le processus de l'application.
+La compilation du pont NEXUS pour deux ABI ne signifie pas qu'un cœur 3DS existe pour ces deux architectures. Le cœur Azahar Android audité précédemment est ARM64 ; aucune version ARM32 fonctionnelle n'est validée à ce stade.
 
-## Prochaines étapes techniques
+Le chargement d'une bibliothèque native exécute du code dans le processus de l'application. Ne pas charger de bibliothèque provenant d'une source inconnue.
 
-1. Faire réussir la compilation CI avec NDK/CMake et corriger les erreurs éventuelles.
-2. Ajouter un test natif contrôlé avec une petite bibliothèque Libretro de test, sans jeu commercial ni firmware.
-3. Connecter les tampons aux composants Android Surface/Canvas et AudioTrack, puis ajouter les commandes tactiles ;
-4. Compléter les commandes d'environnement requises par le cœur et valider le comportement avec un cœur de test.
-4. Créer le rendu Android et la gestion de la surface graphique.
-5. Vérifier les obligations de licence et la provenance du cœur Azahar.
-6. Charger le cœur Azahar 64 bits uniquement sur un appareil ARM64 réel.
-7. Étudier séparément une solution ARM32 ; le cœur Azahar audité est ARM64 uniquement.
+## Étapes suivantes
 
-## Sécurité
+1. Valider la compilation CI et les tests unitaires après chaque changement.
+2. Ajouter un cœur Libretro de test minimal contrôlé afin de vérifier les callbacks sans jeu commercial ni firmware.
+3. Compléter le cycle Libretro : informations système et AV, chargement/déchargement de contenu, exécution des frames et commandes d'environnement.
+4. Raccorder la vidéo à la vue Android et l'audio à `AudioTrack`, avec une gestion correcte des threads et de la pause.
+5. Ajouter les commandes tactiles et le rendu adapté aux deux écrans 3DS.
+6. Étudier l'intégration d'un cœur Azahar ARM64 après audit de licence, de provenance et de dépendances.
+7. Étudier séparément une solution ARM32 ; ne pas promettre la compatibilité 3DS sur le téléphone itel A06 avant des essais réels.
 
-Le chemin de bibliothèque est fourni par l'appelant. Avant toute interface utilisateur de chargement, il faudra restreindre la sélection aux fichiers natifs explicitement vérifiés et gérer les erreurs de chargement sans planter l'application.
