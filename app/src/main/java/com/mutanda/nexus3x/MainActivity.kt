@@ -112,6 +112,26 @@ class MainActivity : Activity() {
             setPadding(0, 18, 0, 8)
         }
 
+        val filterRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        listOf(
+            "Tous" to null,
+            "3DS" to GamePlatform.NINTENDO_3DS,
+            "DS" to GamePlatform.NINTENDO_DS,
+            "Autres" to GamePlatform.UNKNOWN
+        ).forEach { (label, platform) ->
+            filterRow.addView(Button(this).apply {
+                text = label
+                textSize = 11f
+                setOnClickListener {
+                    activeFilter = platform
+                    refreshLibrary()
+                }
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }
+
         libraryContent = TextView(this).apply {
             text = "Ta bibliothèque est vide. Ajoute des fichiers de jeu pour les répertorier ici."
             textSize = 14f
