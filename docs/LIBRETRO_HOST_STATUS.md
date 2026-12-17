@@ -8,7 +8,7 @@
 - `nativeRunFrame()` doit être appelé depuis un thread de travail, jamais depuis le thread UI.
 - Le contenu est transmis au cœur sous forme de chemin de fichier local. `GameContentImporter` copie les URI Android SAF vers `filesDir/games`, en flux limité et avec un fichier temporaire.
 - La bibliothèque propose « Préparer une copie locale » pour les fichiers DS/3DS ; cette action copie le fichier hors du thread UI et affiche son chemin privé.
-- `LibretroSessionController` orchestre l'ordre load-core → initialize → load-game → run-frame → unload/close, via un backend JNI injectable. Il impose un état de session mais ne crée pas lui-même de thread.
+- `LibretroSessionManager` orchestre le cycle de vie via un backend injectable : chargement du cœur, initialisation, chargement du jeu, boucle de frames cadencée, pause et fermeture. Les appels natifs sont sérialisés sur un thread de travail ; `JniLibretroCoreApi` relie ce gestionnaire au pont JNI. Des tests unitaires couvrent l'ordre d'ouverture, le refus de démarrer sans jeu, l'échec de chargement et la pause après réception d'une image.
 - CMake construit `libnexus_libretro_host.so`.
 - Gradle cible `armeabi-v7a` et `arm64-v8a` pour le pont NEXUS, avec NDK 29.0.14206865 et CMake 3.30.3.
 - `LibretroVideoFrame.kt` valide les dimensions et convertit le canal XRGB en alpha opaque pour Android.
@@ -34,7 +34,7 @@ Le chargement d'une bibliothèque native exécute du code dans le processus de l
 
 ## Étapes suivantes
 
-1. Vérifier les compilations et tests du nouvel importateur et du contrôleur de session.
+1. Vérifier les compilations et tests du nouvel importateur et du gestionnaire de session.
 2. Ajouter un cœur Libretro de test minimal contrôlé afin de valider les callbacks et le cycle load/run/unload sans jeu commercial ni firmware.
 3. Raccorder le contrôleur à un exécuteur de travail et au cycle de vie Android, avec cadence, pause, reprise et arrêt sûrs.
 4. Compléter les commandes d'environnement, les informations système/AV et la gestion des répertoires.
