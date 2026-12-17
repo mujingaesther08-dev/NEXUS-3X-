@@ -9,6 +9,7 @@
 - [x] Identification indicative des extensions de fichiers.
 - [x] Contrat commun pour les futurs moteurs.
 - [x] Évaluateur des prérequis ABI, API Android et console.
+- [x] Déclaration des cibles natives ARM32 (`armeabi-v7a`) et ARM64 (`arm64-v8a`) dans Gradle ; présence réelle des bibliothèques natives non vérifiée.
 - [ ] Exécuter la compilation GitHub Actions et corriger les erreurs éventuelles.
 - [ ] Exécuter les tests unitaires dans CI.
 
