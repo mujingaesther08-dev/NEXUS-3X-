@@ -14,7 +14,8 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.text.format.Formatter
-import java.util.Locale
+import com.mutanda.nexus3x.core.GameFileClassifier
+import com.mutanda.nexus3x.core.GamePlatform
 
 class MainActivity : Activity() {
     private lateinit var selectionStatus: TextView
@@ -112,14 +113,14 @@ class MainActivity : Activity() {
         }
 
         val displayName = queryDisplayName(uri) ?: uri.lastPathSegment ?: "Fichier sans nom"
-        val extension = displayName.substringAfterLast('.', "").lowercase(Locale.ROOT)
-        val platform = when (extension) {
-            "3ds", "cia", "cxi", "3dsx" -> "Format associé à Nintendo 3DS"
-            "nds" -> "Format associé à Nintendo DS"
-            else -> "Format non reconnu automatiquement"
+        val fileInfo = GameFileClassifier.classify(displayName)
+        val platform = when (fileInfo.platform) {
+            GamePlatform.NINTENDO_3DS -> "Format associé à Nintendo 3DS"
+            GamePlatform.NINTENDO_DS -> "Format associé à Nintendo DS"
+            GamePlatform.UNKNOWN -> "Format non reconnu automatiquement"
         }
 
-        selectionStatus.text = "Fichier sélectionné : $displayName\n$platform\nAccès au fichier obtenu. Aucun moteur n'est encore intégré : le jeu ne peut pas être lancé."
+        selectionStatus.text = "Fichier sélectionné : ${fileInfo.displayName}\n$platform\nReconnaissance par extension seulement. Aucun moteur n'est encore intégré : le jeu ne peut pas être lancé."
     }
 
     private fun queryDisplayName(uri: Uri): String? {
