@@ -6,7 +6,9 @@
 - `libretro_host.cpp` charge une bibliothèque partagée via `dlopen` / `dlsym` et vérifie les symboles Libretro nécessaires à cette tranche.
 - Le pont appelle désormais `retro_load_game`, `retro_run` et `retro_unload_game` via des méthodes JNI explicites.
 - `nativeRunFrame()` doit être appelé depuis un thread de travail, jamais depuis le thread UI.
-- Le contenu est transmis au cœur sous forme de chemin de fichier local. La copie des URI Android SAF vers un fichier local géré par l'application reste à développer.
+- Le contenu est transmis au cœur sous forme de chemin de fichier local. `GameContentImporter` copie les URI Android SAF vers `filesDir/games`, en flux limité et avec un fichier temporaire.
+- La bibliothèque propose « Préparer une copie locale » pour les fichiers DS/3DS ; cette action copie le fichier hors du thread UI et affiche son chemin privé.
+- `LibretroSessionController` orchestre l'ordre load-core → initialize → load-game → run-frame → unload/close, via un backend JNI injectable. Il impose un état de session mais ne crée pas lui-même de thread.
 - CMake construit `libnexus_libretro_host.so`.
 - Gradle cible `armeabi-v7a` et `arm64-v8a` pour le pont NEXUS, avec NDK 29.0.14206865 et CMake 3.30.3.
 - `LibretroVideoFrame.kt` valide les dimensions et convertit le canal XRGB en alpha opaque pour Android.
@@ -18,7 +20,7 @@
 Cette tranche est une **base technique expérimentale**, pas encore un émulateur utilisable :
 
 - aucun cœur Azahar n'est livré dans l'APK ;
-- les méthodes JNI de chargement de contenu et d'exécution d'une frame ne sont pas encore appelées depuis l'interface NEXUS ;
+- le contrôleur de session n'est pas encore appelé depuis l'interface ; le bouton de copie locale ne démarre pas l'émulation ;
 - il n'existe pas encore de boucle d'émulation cadencée, de pause/reprise ni de gestion du cycle de vie ;
 - les commandes d'environnement Libretro sont très limitées ; les informations système et AV, les répertoires système et sauvegarde et d'autres commandes nécessaires ne sont pas encore gérés ;
 - la vue `LibretroVideoView` n'est pas raccordée à un cœur en exécution ni à l'écran principal ;
@@ -32,11 +34,10 @@ Le chargement d'une bibliothèque native exécute du code dans le processus de l
 
 ## Étapes suivantes
 
-1. Vérifier CI et corriger les erreurs de compilation/tests.
+1. Vérifier les compilations et tests du nouvel importateur et du contrôleur de session.
 2. Ajouter un cœur Libretro de test minimal contrôlé afin de valider les callbacks et le cycle load/run/unload sans jeu commercial ni firmware.
-3. Copier proprement un jeu choisi via Android SAF vers un fichier local privé, avec limites d'espace et suppression contrôlée.
+3. Raccorder le contrôleur à un exécuteur de travail et au cycle de vie Android, avec cadence, pause, reprise et arrêt sûrs.
 4. Compléter les commandes d'environnement, les informations système/AV et la gestion des répertoires.
-5. Créer une boucle d'émulation sur thread dédié, avec cadence, pause, reprise et arrêt sûrs.
-6. Raccorder la vidéo à la vue Android et l'audio à `AudioTrack`, puis ajouter les commandes tactiles et le rendu double écran 3DS.
-7. Étudier l'intégration d'un cœur Azahar ARM64 après audit de licence, provenance et dépendances.
-8. Étudier séparément une solution ARM32 ; ne pas promettre la compatibilité 3DS sur l'itel A06 avant des essais réels.
+5. Raccorder la vidéo à la vue Android et l'audio à `AudioTrack`, puis ajouter les commandes tactiles et le rendu double écran 3DS.
+6. Étudier l'intégration d'un cœur Azahar ARM64 après audit de licence, provenance et dépendances.
+7. Étudier séparément une solution ARM32 ; ne pas promettre la compatibilité 3DS sur l'itel A06 avant des essais réels.
