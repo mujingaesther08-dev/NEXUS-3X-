@@ -16,6 +16,9 @@ import android.widget.TextView
 import android.text.format.Formatter
 import com.mutanda.nexus3x.core.GameFileClassifier
 import com.mutanda.nexus3x.core.GamePlatform
+import com.mutanda.nexus3x.core.CoreRegistry
+import com.mutanda.nexus3x.core.CoreStatusFormatter
+import com.mutanda.nexus3x.core.DeviceProfile
 
 class MainActivity : Activity() {
     private lateinit var selectionStatus: TextView
@@ -50,6 +53,16 @@ class MainActivity : Activity() {
         val abi64 = Build.SUPPORTED_64_BIT_ABIS.joinToString(", ").ifBlank { "Aucune déclarée" }
         val totalRam = Formatter.formatFileSize(this, memoryInfo.totalMem)
         val availableRam = Formatter.formatFileSize(this, memoryInfo.availMem)
+        val deviceProfile = DeviceProfile(
+            androidApi = Build.VERSION.SDK_INT,
+            supportedAbis = Build.SUPPORTED_ABIS.toList()
+        )
+        val coreStatus3ds = CoreStatusFormatter.format(
+            GamePlatform.NINTENDO_3DS, CoreRegistry.availableCores, deviceProfile
+        )
+        val coreStatusDs = CoreStatusFormatter.format(
+            GamePlatform.NINTENDO_DS, CoreRegistry.availableCores, deviceProfile
+        )
 
         val details = TextView(this).apply {
             text = """
@@ -61,8 +74,8 @@ class MainActivity : Activity() {
                 RAM disponible : $availableRam
 
                 ÉTAT DES MOTEURS
-                Nintendo 3DS : non intégré
-                Nintendo DS : non intégré
+                $coreStatus3ds
+                $coreStatusDs
 
                 La compatibilité 3DS dépendra du processeur, du GPU, des pilotes et de la mémoire. La détection des ABI ne garantit pas qu'un jeu fonctionnera.
             """.trimIndent()
