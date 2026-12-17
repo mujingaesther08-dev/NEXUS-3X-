@@ -169,6 +169,12 @@ class MainActivity : Activity() {
     }
 
     private fun launchDsGame(entry: LibraryEntry) {
+        if (!canReadGameFile(entry.uri)) {
+            selectionStatus.text = "Ce fichier n'est plus accessible. Retire-le puis ajoute-le à nouveau depuis le stockage."
+            refreshLibrary()
+            return
+        }
+
         val launchIntent = Intent(Intent.ACTION_VIEW).apply {
             setClassName(
                 "me.magnum.melonds",
@@ -185,6 +191,14 @@ class MainActivity : Activity() {
             selectionStatus.text = "melonDS n'est pas installé ou son activité n'est pas disponible. Installe melonDS Android, puis ajoute ce jeu dans sa bibliothèque."
         } catch (_: SecurityException) {
             selectionStatus.text = "Android n'a pas autorisé l'accès au fichier. Sélectionne à nouveau le jeu depuis le stockage."
+        }
+    }
+
+    private fun canReadGameFile(uri: Uri): Boolean {
+        return try {
+            contentResolver.openAssetFileDescriptor(uri, "r")?.use { true } ?: false
+        } catch (_: Exception) {
+            false
         }
     }
 
@@ -325,16 +339,23 @@ class MainActivity : Activity() {
                 textSize = 13f
                 setPadding(0, 4, 0, 2)
             })
+            val isReadable = canReadGameFile(entry.uri)
             item.addView(TextView(this).apply {
                 val readableSize = entry.sizeBytes?.let { Formatter.formatFileSize(this@MainActivity, it) } ?: "Inconnue"
                 text = "Taille du fichier : $readableSize"
+                textSize = 12f
+                setPadding(0, 0, 0, 2)
+            })
+            item.addView(TextView(this).apply {
+                text = if (isReadable) "Accès au fichier : disponible" else "Accès au fichier : indisponible"
                 textSize = 12f
                 setPadding(0, 0, 0, 6)
             })
 
             when (entry.fileInfo.platform) {
                 GamePlatform.NINTENDO_DS -> item.addView(Button(this).apply {
-                    text = "Ouvrir dans melonDS"
+                    text = if (isReadable) "Ouvrir dans melonDS" else "Fichier inaccessible"
+                    isEnabled = isReadable
                     setOnClickListener { launchDsGame(entry) }
                 })
                 GamePlatform.NINTENDO_3DS -> item.addView(TextView(this).apply {
