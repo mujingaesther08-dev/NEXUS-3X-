@@ -49,20 +49,21 @@ Un moteur ne peut être marqué « intégré » que si sa licence a été examin
 
 ## Candidat actuel : Azahar
 
-Le README officiel d'Azahar indique Android 10 ou ultérieur en 64 bits, un Snapdragon 835 ou supérieur, OpenGL ES 3.2 ou Vulkan 1.1 et 2 Go de RAM minimum (4 Go recommandés). Il ne documente donc pas une cible Android ARM 32 bits. NEXUS 3X ne doit pas présenter Azahar comme compatible avec un appareil Android 32 bits.
+Le README officiel d'Azahar décrit les versions Android Vanilla et Google Play. Le workflow amont montre que la compilation Android utilise un job dédié, initialise les sous-modules récursivement, installe CMake 3.30.3 puis exécute `.ci/android.sh`. Ce processus est distinct de notre workflow Kotlin/Android actuel. La présence d'une application Android publiée ne signifie pas que le moteur est déjà disponible comme bibliothèque réutilisable dans NEXUS 3X.
 
-Source officielle : https://github.com/azahar-emu/azahar#minimum-requirements
+Les publications consultées montrent un paquet Libretro Android explicitement nommé ARM64 ; cela ne constitue pas une preuve d'un paquet ARM32. La documentation amont exige de respecter les prérequis Android publiés, dont le système 64 bits. Ne pas déclarer Azahar compatible avec un téléphone Android 32 bits.
+
+Sources officielles :
+- https://github.com/azahar-emu/azahar
+- https://github.com/azahar-emu/azahar/blob/master/.github/workflows/build.yml
+- https://github.com/azahar-emu/azahar/releases
 
 ## Comparaison des candidats examinés (17 décembre 2026)
 
 | Candidat | Prérequis Android documentés | Décision pour ARM32 |
 |---|---|---|
-| Azahar | Android 10+, 64 bits, Snapdragon 835 ou supérieur, OpenGL ES 3.2 ou Vulkan 1.1, 2 Go minimum / 4 Go recommandés | Non retenu pour ARM32 |
+| Azahar | Android 64 bits ; chaîne Android amont dédiée | Non retenu pour ARM32 |
 | Borked3DS | Android 64 bits, OpenGL ES 3.2 ou Vulkan 1.1, 4 Go minimum | Non retenu pour ARM32 |
-
-Références officielles :
-- https://github.com/azahar-emu/azahar
-- https://github.com/Borked3DS/Borked3DS
 
 Ces informations décrivent les prérequis publiés par les projets, pas des tests effectués par NEXUS 3X. Aucun de ces candidats n'est intégré. La recherche d'un moteur ARM32 maintenu reste ouverte.
 
@@ -70,6 +71,8 @@ Ces informations décrivent les prérequis publiés par les projets, pas des tes
 
 - [ ] Confirmer le dépôt amont et figer un commit/version précis.
 - [ ] Vérifier le manifeste de sous-modules et les dépendances natives.
+- [ ] Reproduire la compilation Android amont avec sa chaîne Gradle/NDK/CMake.
+- [ ] Identifier si le moteur peut être appelé comme bibliothèque ou nécessite un lancement séparé.
 - [ ] Construire depuis les sources pour chaque ABI visée.
 - [ ] Vérifier les bibliothèques .so produites et leurs dépendances.
 - [ ] Vérifier la licence de chaque composant et les obligations de redistribution.
