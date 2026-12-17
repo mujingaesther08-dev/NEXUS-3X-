@@ -6,7 +6,7 @@ import java.io.InputStream
 
 /**
  * Copie un contenu choisi par l'utilisateur vers le stockage privé de l'application.
- * Le flux entrant reste détenu par l'appelant ; le fichier temporaire est supprimé
+ * Le flux entrant est fermé après la copie ; le fichier temporaire est supprimé
  * si la copie échoue ou dépasse la limite configurée.
  */
 object GameContentImporter {
@@ -14,7 +14,7 @@ object GameContentImporter {
     private const val BUFFER_SIZE = 64 * 1024
 
     @Throws(IOException::class)
-    fun import(
+    fun copyToPrivateStorage(
         input: InputStream,
         destinationDirectory: File,
         displayName: String,
