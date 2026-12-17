@@ -91,3 +91,19 @@ Détails : [audit des publications Azahar](AZAHAR_RELEASE_AUDIT.md). Cet audit n
 - [ ] Réaliser des tests de jeux réels, de rendu double écran, audio, commandes et sauvegardes.
 
 L'architecture requise et les sources amont sont détaillées dans [AZAHAR_RELEASE_AUDIT.md](AZAHAR_RELEASE_AUDIT.md). Aucun moteur n'est encore intégré.
+
+
+## Première tranche de l'hôte Libretro JNI — 17 décembre 2026
+
+- [x] Ajouter un pont Kotlin/JNI pour charger, initialiser et fermer une bibliothèque native Libretro.
+- [x] Vérifier les symboles d'API de base `retro_api_version`, `retro_init`, `retro_deinit`.
+- [x] Ajouter la cible CMake `libnexus_libretro_host.so`.
+- [x] Configurer Gradle avec NDK 29.0.14206865 et CMake 3.30.3.
+- [x] Faire installer les outils natifs par le workflow Android CI.
+- [ ] Valider la compilation C++ dans GitHub Actions.
+- [ ] Ajouter une bibliothèque Libretro de test minimale et des tests de chargement.
+- [ ] Implémenter callbacks vidéo/audio/input/environment et le rendu Android.
+- [ ] Intégrer puis tester Azahar ARM64 après audit de licence et de dépendances.
+- [ ] Continuer l'étude d'un cœur 3DS ARM32.
+
+Détails et limites : [LIBRETRO_HOST_STATUS.md](LIBRETRO_HOST_STATUS.md). Cette tranche ne charge aucun jeu et ne signifie pas que l'émulation 3DS fonctionne déjà.
