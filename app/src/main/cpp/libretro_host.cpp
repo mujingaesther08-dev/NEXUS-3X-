@@ -1,30 +1,29 @@
 #include <jni.h>
 #include <dlfcn.h>
-#include <mutex>
-#include <string>
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
+#include <deque>
+#include <mutex>
+#include <string>
+#include <unordered_map>
+#include <vector>
 
 namespace {
 std::mutex core_mutex;
+std::mutex data_mutex;
 void* core_handle = nullptr;
-using ApiVersionFn = unsigned (*)();
 using VoidFn = void (*)();
-using EnvironmentFn = bool (*)(unsigned, void*);
-using VideoRefreshFn = void (*)(const void*, unsigned, unsigned, std::size_t);
-using AudioSampleFn = void (*)(std::int16_t, std::int16_t);
-using AudioBatchFn = std::size_t (*)(const std::int16_t*, std::size_t);
-using InputPollFn = void (*)();
-using InputStateFn = std::int16_t (*)(unsigned, unsigned, unsigned, unsigned);
+using SetEnvironmentFn = void (*)(bool (*)(unsigned, void*));
+using SetVideoFn = void (*)(void (*)(const void*, unsigned, unsigned, std::size_t));
+using SetAudioFn = void (*)(void (*)(std::int16_t, std::int16_t));
+using SetAudioBatchFn = void (*)(std::size_t (*)(const std::int16_t*, std::size_t));
+using SetInputPollFn = void (*)(void (*)());
+using SetInputStateFn = void (*)(std::int16_t (*)(unsigned, unsigned, unsigned, unsigned));
 
 VoidFn core_init = nullptr;
 VoidFn core_deinit = nullptr;
-using SetEnvironmentFn = void (*)(EnvironmentFn);
-using SetVideoFn = void (*)(VideoRefreshFn);
-using SetAudioFn = void (*)(AudioSampleFn);
-using SetAudioBatchFn = void (*)(AudioBatchFn);
-using SetInputPollFn = void (*)(InputPollFn);
-using SetInputStateFn = void (*)(InputStateFn);
 SetEnvironmentFn core_set_environment = nullptr;
 SetVideoFn core_set_video = nullptr;
 SetAudioFn core_set_audio = nullptr;
@@ -33,12 +32,24 @@ SetInputPollFn core_set_input_poll = nullptr;
 SetInputStateFn core_set_input_state = nullptr;
 bool initialized = false;
 
-// Libretro environment commands from the public Libretro API.
 constexpr unsigned kEnvironmentGetCanDupe = 3;
 constexpr unsigned kEnvironmentSetPixelFormat = 10;
-constexpr unsigned kPixelFormat0Rgb1555 = 0;
 constexpr unsigned kPixelFormatXrgb8888 = 1;
-constexpr unsigned kPixelFormatRgb565 = 2;
+constexpr std::size_t kMaxVideoPixels = 1920U * 1080U;
+constexpr std::size_t kMaxAudioFrames = 32768U;
+
+std::vector<std::uint32_t> video_pixels;
+unsigned video_width = 0;
+unsigned video_height = 0;
+std::deque<std::int16_t> audio_samples;
+std::unordered_map<std::uint64_t, std::int16_t> input_states;
+
+std::uint64_t input_key(unsigned port, unsigned device, unsigned index, unsigned id) {
+    return (static_cast<std::uint64_t>(port & 0xffU) << 24U) |
+           (static_cast<std::uint64_t>(device & 0xffU) << 16U) |
+           (static_cast<std::uint64_t>(index & 0xffU) << 8U) |
+           static_cast<std::uint64_t>(id & 0xffU);
+}
 
 bool environment_callback(unsigned command, void* data) {
     if (data == nullptr) return false;
@@ -47,24 +58,53 @@ bool environment_callback(unsigned command, void* data) {
         return true;
     }
     if (command == kEnvironmentSetPixelFormat) {
-        const auto format = *static_cast<unsigned*>(data);
-        return format == kPixelFormat0Rgb1555 ||
-               format == kPixelFormatXrgb8888 ||
-               format == kPixelFormatRgb565;
+        return *static_cast<unsigned*>(data) == kPixelFormatXrgb8888;
     }
-    // No filesystem paths, logging interface, hardware rendering, or other
-    // environment capabilities are advertised until implemented by the host.
     return false;
 }
 
-void video_callback(const void*, unsigned, unsigned, std::size_t) {}
-void audio_sample_callback(std::int16_t, std::int16_t) {}
-std::size_t audio_batch_callback(const std::int16_t*, std::size_t frames) {
-    return frames;
+void video_callback(const void* data, unsigned width, unsigned height, std::size_t pitch) {
+    if (data == nullptr || width == 0U || height == 0U ||
+        static_cast<std::size_t>(width) * height > kMaxVideoPixels ||
+        pitch < static_cast<std::size_t>(width) * sizeof(std::uint32_t)) return;
+
+    std::vector<std::uint32_t> frame(static_cast<std::size_t>(width) * height);
+    const auto* bytes = static_cast<const std::uint8_t*>(data);
+    for (unsigned y = 0; y < height; ++y) {
+        std::memcpy(frame.data() + static_cast<std::size_t>(y) * width,
+                    bytes + static_cast<std::size_t>(y) * pitch,
+                    static_cast<std::size_t>(width) * sizeof(std::uint32_t));
+    }
+    std::lock_guard<std::mutex> lock(data_mutex);
+    video_pixels.swap(frame);
+    video_width = width;
+    video_height = height;
 }
+
+std::size_t audio_batch_callback(const std::int16_t* data, std::size_t frames) {
+    if (data == nullptr || frames == 0U) return 0U;
+    std::lock_guard<std::mutex> lock(data_mutex);
+    const std::size_t max_samples = kMaxAudioFrames * 2U;
+    const std::size_t incoming = std::min(frames, kMaxAudioFrames) * 2U;
+    while (audio_samples.size() + incoming > max_samples) {
+        audio_samples.pop_front();
+        if (!audio_samples.empty()) audio_samples.pop_front();
+    }
+    for (std::size_t i = 0; i < incoming; ++i) audio_samples.push_back(data[i]);
+    return incoming / 2U;
+}
+
+void audio_sample_callback(std::int16_t left, std::int16_t right) {
+    const std::int16_t sample[2] = {left, right};
+    (void)audio_batch_callback(sample, 1U);
+}
+
 void input_poll_callback() {}
-std::int16_t input_state_callback(unsigned, unsigned, unsigned, unsigned) {
-    return 0;
+
+std::int16_t input_state_callback(unsigned port, unsigned device, unsigned index, unsigned id) {
+    std::lock_guard<std::mutex> lock(data_mutex);
+    const auto found = input_states.find(input_key(port, device, index, id));
+    return found == input_states.end() ? 0 : found->second;
 }
 
 void clear_symbols() {
@@ -77,6 +117,15 @@ void clear_symbols() {
     core_set_input_poll = nullptr;
     core_set_input_state = nullptr;
     initialized = false;
+}
+
+void clear_media_state() {
+    std::lock_guard<std::mutex> lock(data_mutex);
+    video_pixels.clear();
+    video_width = 0;
+    video_height = 0;
+    audio_samples.clear();
+    input_states.clear();
 }
 
 void throw_illegal_state(JNIEnv* env, const char* message) {
@@ -109,7 +158,7 @@ Java_com_mutanda_nexus3x_core_LibretroNativeBridge_nativeLoadCore(
         return 0;
     }
 
-    auto version = reinterpret_cast<ApiVersionFn>(dlsym(handle, "retro_api_version"));
+    auto version = reinterpret_cast<unsigned (*)()>(dlsym(handle, "retro_api_version"));
     auto init = reinterpret_cast<VoidFn>(dlsym(handle, "retro_init"));
     auto deinit = reinterpret_cast<VoidFn>(dlsym(handle, "retro_deinit"));
     auto register_environment = reinterpret_cast<SetEnvironmentFn>(dlsym(handle, "retro_set_environment"));
@@ -127,8 +176,7 @@ Java_com_mutanda_nexus3x_core_LibretroNativeBridge_nativeLoadCore(
         throw_illegal_state(env, "Le cœur ne fournit pas tous les points d'entrée Libretro requis.");
         return 0;
     }
-    const unsigned reported_version = version();
-    if (reported_version != 1U) {
+    if (version() != 1U) {
         dlclose(handle);
         throw_illegal_state(env, "Version de l'API Libretro non prise en charge.");
         return 0;
@@ -143,7 +191,7 @@ Java_com_mutanda_nexus3x_core_LibretroNativeBridge_nativeLoadCore(
     core_set_audio_batch = register_audio_batch;
     core_set_input_poll = register_input_poll;
     core_set_input_state = register_input_state;
-    return static_cast<jint>(reported_version);
+    return 1;
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
@@ -155,8 +203,6 @@ Java_com_mutanda_nexus3x_core_LibretroNativeBridge_nativeInitialize(
         return JNI_FALSE;
     }
     if (initialized) return JNI_TRUE;
-
-    // Register callbacks before retro_init, as required by Libretro.
     core_set_environment(environment_callback);
     core_set_video(video_callback);
     core_set_audio(audio_sample_callback);
@@ -168,6 +214,53 @@ Java_com_mutanda_nexus3x_core_LibretroNativeBridge_nativeInitialize(
     return JNI_TRUE;
 }
 
+extern "C" JNIEXPORT jintArray JNICALL
+Java_com_mutanda_nexus3x_core_LibretroNativeBridge_nativeGetVideoFrame(
+    JNIEnv* env, jobject /* thiz */) {
+    std::lock_guard<std::mutex> lock(data_mutex);
+    if (video_pixels.empty()) return env->NewIntArray(0);
+    const jsize count = static_cast<jsize>(video_pixels.size() + 2U);
+    jintArray result = env->NewIntArray(count);
+    if (result == nullptr) return nullptr;
+    std::vector<jint> packed(video_pixels.size() + 2U);
+    packed[0] = static_cast<jint>(video_width);
+    packed[1] = static_cast<jint>(video_height);
+    for (std::size_t i = 0; i < video_pixels.size(); ++i) {
+        packed[i + 2U] = static_cast<jint>(video_pixels[i]);
+    }
+    env->SetIntArrayRegion(result, 0, count, packed.data());
+    return result;
+}
+
+extern "C" JNIEXPORT jshortArray JNICALL
+Java_com_mutanda_nexus3x_core_LibretroNativeBridge_nativeReadAudioSamples(
+    JNIEnv* env, jobject /* thiz */, jint max_frames) {
+    const jint safe_frames = std::clamp(max_frames, 0, 8192);
+    std::lock_guard<std::mutex> lock(data_mutex);
+    const std::size_t count = std::min(audio_samples.size(),
+                                       static_cast<std::size_t>(safe_frames) * 2U);
+    jshortArray result = env->NewShortArray(static_cast<jsize>(count));
+    if (result == nullptr || count == 0U) return result;
+    std::vector<jshort> samples;
+    samples.reserve(count);
+    for (std::size_t i = 0; i < count; ++i) {
+        samples.push_back(audio_samples.front());
+        audio_samples.pop_front();
+    }
+    env->SetShortArrayRegion(result, 0, static_cast<jsize>(count), samples.data());
+    return result;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_mutanda_nexus3x_core_LibretroNativeBridge_nativeSetInputState(
+    JNIEnv* /* env */, jobject /* thiz */, jint port, jint device, jint index, jint id, jint value) {
+    if (port < 0 || device < 0 || index < 0 || id < 0) return;
+    std::lock_guard<std::mutex> lock(data_mutex);
+    input_states[input_key(static_cast<unsigned>(port), static_cast<unsigned>(device),
+                           static_cast<unsigned>(index), static_cast<unsigned>(id))] =
+        static_cast<std::int16_t>(std::clamp(value, -32768, 32767));
+}
+
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_mutanda_nexus3x_core_LibretroNativeBridge_nativeClose(
     JNIEnv* /* env */, jobject /* thiz */) {
@@ -177,5 +270,6 @@ Java_com_mutanda_nexus3x_core_LibretroNativeBridge_nativeClose(
     dlclose(core_handle);
     core_handle = nullptr;
     clear_symbols();
+    clear_media_state();
     return JNI_TRUE;
 }
