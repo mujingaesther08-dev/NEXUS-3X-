@@ -19,6 +19,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.text.format.Formatter
 import com.mutanda.nexus3x.core.GameFileClassifier
+import com.mutanda.nexus3x.core.GameContentImporter
 import com.mutanda.nexus3x.core.GameFileInfo
 import com.mutanda.nexus3x.core.GamePlatform
 import com.mutanda.nexus3x.core.GamePreflightValidator
@@ -208,6 +209,40 @@ class MainActivity : Activity() {
         }
     }
 
+    /**
+     * Prépare une copie locale privée pour le futur appel au pont Libretro.
+     * La copie s'effectue hors du thread UI et ne supprime jamais le fichier source.
+     */
+    private fun prepareGameForCore(entry: LibraryEntry) {
+        selectionStatus.text = "Copie de ${entry.fileInfo.displayName} en cours…"
+        Thread {
+            val result = try {
+                val source = contentResolver.openInputStream(entry.uri)
+                    ?: throw java.io.IOException("Android n'a pas fourni de flux lisible.")
+                source.use { input ->
+                    GameContentImporter.import(
+                        input = input,
+                        destinationDirectory = java.io.File(filesDir, "games"),
+                        displayName = entry.fileInfo.displayName
+                    )
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    if (!isFinishing) {
+                        selectionStatus.text = "Échec de la copie : ${error.message ?: "erreur inconnue"}"
+                    }
+                }
+                return@Thread
+            }
+            runOnUiThread {
+                if (!isFinishing) {
+                    selectionStatus.text =
+                        "Copie prête : ${result.name}. Fichier privé : ${result.absolutePath}. Le moteur n'est pas encore raccordé à ce bouton."
+                }
+            }
+        }.start()
+    }
+
     private fun openGamePicker() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
@@ -364,15 +399,29 @@ class MainActivity : Activity() {
             })
 
             when (entry.fileInfo.platform) {
-                GamePlatform.NINTENDO_DS -> item.addView(Button(this).apply {
-                    text = if (preflight == com.mutanda.nexus3x.core.GamePreflightStatus.READY) "Ouvrir dans melonDS" else "Précontrôle non réussi"
-                    isEnabled = preflight == com.mutanda.nexus3x.core.GamePreflightStatus.READY
-                    setOnClickListener { launchDsGame(entry) }
-                })
-                GamePlatform.NINTENDO_3DS -> item.addView(TextView(this).apply {
-                    text = "Moteur 3DS non intégré — lancement indisponible"
-                    textSize = 13f
-                })
+                GamePlatform.NINTENDO_DS -> {
+                    item.addView(Button(this).apply {
+                        text = "Préparer une copie locale"
+                        isEnabled = preflight == com.mutanda.nexus3x.core.GamePreflightStatus.READY
+                        setOnClickListener { prepareGameForCore(entry) }
+                    })
+                    item.addView(Button(this).apply {
+                        text = if (preflight == com.mutanda.nexus3x.core.GamePreflightStatus.READY) "Ouvrir dans melonDS" else "Précontrôle non réussi"
+                        isEnabled = preflight == com.mutanda.nexus3x.core.GamePreflightStatus.READY
+                        setOnClickListener { launchDsGame(entry) }
+                    })
+                }
+                GamePlatform.NINTENDO_3DS -> {
+                    item.addView(Button(this).apply {
+                        text = "Préparer une copie locale"
+                        isEnabled = preflight == com.mutanda.nexus3x.core.GamePreflightStatus.READY
+                        setOnClickListener { prepareGameForCore(entry) }
+                    })
+                    item.addView(TextView(this).apply {
+                        text = "Moteur 3DS non intégré — lancement indisponible"
+                        textSize = 13f
+                    })
+                }
                 GamePlatform.UNKNOWN -> item.addView(TextView(this).apply {
                     text = "Format non reconnu — lancement indisponible"
                     textSize = 13f
