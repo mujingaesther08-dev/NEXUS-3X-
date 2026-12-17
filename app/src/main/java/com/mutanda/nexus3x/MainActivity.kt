@@ -98,8 +98,8 @@ class MainActivity : Activity() {
         }
 
         val launchDsButton = Button(this).apply {
-            text = "Ouvrir le premier jeu DS dans melonDS"
-            setOnClickListener { launchFirstDsGame() }
+            text = "Choisir un jeu DS à ouvrir dans melonDS"
+            setOnClickListener { chooseDsGameToLaunch() }
         }
 
         val chooseButton = Button(this).apply {
@@ -171,16 +171,27 @@ class MainActivity : Activity() {
         refreshLibrary()
     }
 
-    private fun launchFirstDsGame() {
-        val entry = libraryEntries.values.firstOrNull {
+    private fun chooseDsGameToLaunch() {
+        val dsEntries = libraryEntries.values.filter {
             it.fileInfo.platform == GamePlatform.NINTENDO_DS
         }
-        if (entry == null) {
+        if (dsEntries.isEmpty()) {
             selectionStatus.text = "Aucun jeu Nintendo DS (.nds) dans la bibliothèque."
             return
         }
 
-        val launchIntent = Intent().apply {
+        val labels = dsEntries.map { it.fileInfo.displayName }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Choisir un jeu Nintendo DS")
+            .setItems(labels) { _, which ->
+                launchDsGame(dsEntries[which])
+            }
+            .setNegativeButton("Annuler", null)
+            .show()
+    }
+
+    private fun launchDsGame(entry: LibraryEntry) {
+        val launchIntent = Intent(Intent.ACTION_VIEW).apply {
             setClassName(
                 "me.magnum.melonds",
                 "me.magnum.melonds.ui.emulator.EmulatorActivity"
@@ -191,9 +202,9 @@ class MainActivity : Activity() {
 
         try {
             startActivity(launchIntent)
-            selectionStatus.text = "Demande envoyée à melonDS pour ${entry.fileInfo.displayName}. Le jeu doit déjà avoir été ajouté à la bibliothèque de melonDS."
+            selectionStatus.text = "Demande envoyée à melonDS pour ${entry.fileInfo.displayName}. Ce jeu doit déjà avoir été analysé dans la bibliothèque melonDS."
         } catch (_: ActivityNotFoundException) {
-            selectionStatus.text = "melonDS n'est pas installé ou son activité n'est pas disponible. Installe melonDS Android, puis ajoute d'abord ce jeu dans sa bibliothèque."
+            selectionStatus.text = "melonDS n'est pas installé ou son activité n'est pas disponible. Installe melonDS Android, puis ajoute ce jeu dans sa bibliothèque."
         } catch (_: SecurityException) {
             selectionStatus.text = "Android n'a pas autorisé l'accès au fichier. Sélectionne à nouveau le jeu depuis le stockage."
         }
