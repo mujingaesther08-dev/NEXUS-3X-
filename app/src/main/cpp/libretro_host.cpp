@@ -182,7 +182,8 @@ Java_com_mutanda_nexus3x_core_LibretroNativeBridge_nativeLoadCore(
     auto register_input_poll = reinterpret_cast<SetInputPollFn>(dlsym(handle, "retro_set_input_poll"));
     auto register_input_state = reinterpret_cast<SetInputStateFn>(dlsym(handle, "retro_set_input_state"));
 
-    if (version == nullptr || init == nullptr || deinit == nullptr || run == nullptr ||\n        load_game == nullptr || unload_game == nullptr ||
+    if (version == nullptr || init == nullptr || deinit == nullptr || run == nullptr ||
+        load_game == nullptr || unload_game == nullptr ||
         register_environment == nullptr || register_video == nullptr ||
         register_audio == nullptr || register_audio_batch == nullptr ||
         register_input_poll == nullptr || register_input_state == nullptr) {
@@ -335,7 +336,9 @@ Java_com_mutanda_nexus3x_core_LibretroNativeBridge_nativeClose(
     JNIEnv* /* env */, jobject /* thiz */) {
     std::lock_guard<std::mutex> lock(core_mutex);
     if (core_handle == nullptr) return JNI_TRUE;
-    if (game_loaded && core_unload_game != nullptr) core_unload_game();\n    game_loaded = false;\n    if (initialized && core_deinit != nullptr) core_deinit();
+    if (game_loaded && core_unload_game != nullptr) core_unload_game();
+    game_loaded = false;
+    if (initialized && core_deinit != nullptr) core_deinit();
     dlclose(core_handle);
     core_handle = nullptr;
     clear_symbols();
