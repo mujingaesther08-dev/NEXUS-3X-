@@ -52,3 +52,28 @@ Un moteur ne peut être marqué « intégré » que si sa licence a été examin
 Le README officiel d'Azahar indique Android 10 ou ultérieur en 64 bits, un Snapdragon 835 ou supérieur, OpenGL ES 3.2 ou Vulkan 1.1 et 2 Go de RAM minimum (4 Go recommandés). Il ne documente donc pas une cible Android ARM 32 bits. NEXUS 3X ne doit pas présenter Azahar comme compatible avec un appareil Android 32 bits.
 
 Source officielle : https://github.com/azahar-emu/azahar#minimum-requirements
+
+## Comparaison des candidats examinés (17 décembre 2026)
+
+| Candidat | Prérequis Android documentés | Décision pour ARM32 |
+|---|---|---|
+| Azahar | Android 10+, 64 bits, Snapdragon 835 ou supérieur, OpenGL ES 3.2 ou Vulkan 1.1, 2 Go minimum / 4 Go recommandés | Non retenu pour ARM32 |
+| Borked3DS | Android 64 bits, OpenGL ES 3.2 ou Vulkan 1.1, 4 Go minimum | Non retenu pour ARM32 |
+
+Références officielles :
+- https://github.com/azahar-emu/azahar
+- https://github.com/Borked3DS/Borked3DS
+
+Ces informations décrivent les prérequis publiés par les projets, pas des tests effectués par NEXUS 3X. Aucun de ces candidats n'est intégré. La recherche d'un moteur ARM32 maintenu reste ouverte.
+
+## Porte de validation obligatoire avant intégration
+
+- [ ] Confirmer le dépôt amont et figer un commit/version précis.
+- [ ] Vérifier le manifeste de sous-modules et les dépendances natives.
+- [ ] Construire depuis les sources pour chaque ABI visée.
+- [ ] Vérifier les bibliothèques .so produites et leurs dépendances.
+- [ ] Vérifier la licence de chaque composant et les obligations de redistribution.
+- [ ] Ajouter un adaptateur NEXUS 3X et des tests.
+- [ ] Installer sur un appareil correspondant à l'ABI annoncée.
+- [ ] Tester avec un contenu homebrew légal avant les tests de jeux.
+- [ ] Ne déclarer l'intégration qu'après démarrage réel et rapport reproductible.
