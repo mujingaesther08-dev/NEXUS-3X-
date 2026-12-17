@@ -8,14 +8,24 @@ import org.junit.Test
 
 class LibretroVideoFrameTest {
     @Test
-    fun parsesValidFrameAndCopiesPixels() {
-        val raw = intArrayOf(2, 2, 0xFF000000.toInt(), 1, 2, 3)
+    fun parsesValidFrameAndCopiesPixelsWithOpaqueAlpha() {
+        val raw = intArrayOf(2, 2, 0x00112233, 0x00445566, 0x00778899, 0x00AABBCC)
         val frame = LibretroVideoFrame.fromNativeArray(raw)
 
         assertEquals(2, frame?.width)
         assertEquals(2, frame?.height)
-        assertArrayEquals(intArrayOf(0xFF000000.toInt(), 1, 2, 3), frame?.pixels)
+        assertArrayEquals(
+            intArrayOf(0xFF112233.toInt(), 0xFF445566.toInt(), 0xFF778899.toInt(), 0xFFAABBCC.toInt()),
+            frame?.pixels
+        )
         assertNotSame(raw, frame?.pixels)
+        assertEquals(0x00112233, raw[2])
+    }
+
+    @Test
+    fun preservesExistingOpaqueAlpha() {
+        val frame = LibretroVideoFrame.fromNativeArray(intArrayOf(1, 1, 0xFF123456.toInt()))
+        assertArrayEquals(intArrayOf(0xFF123456.toInt()), frame?.pixels)
     }
 
     @Test
