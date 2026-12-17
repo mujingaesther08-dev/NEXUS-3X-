@@ -2,12 +2,23 @@ package com.mutanda.nexus3x.core
 
 import org.junit.Assert.*
 import org.junit.Test
+import java.io.File
+import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicInteger
 
 class LibretroSessionManagerTest {
+    private class Fixture {
+        val root = Files.createTempDirectory("nexus-session").toFile()
+        val cores = File(root, "cores").apply { mkdirs() }
+        val games = File(root, "games").apply { mkdirs() }
+        val core = File(cores, "test-core.so").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        val game = File(games, "test-game.3ds").apply { writeBytes(byteArrayOf(4, 5, 6)) }
+        val policy = LibretroPathPolicy(cores, games)
+        fun cleanup() { root.deleteRecursively() }
+    }
+
     private class FakeApi : LibretroCoreApi {
         val calls = mutableListOf<String>()
         var allowGame = true
@@ -22,11 +33,11 @@ class LibretroSessionManagerTest {
 
     @Test
     fun opensCoreAndGameInOrder() {
+        val fixture = Fixture()
         val api = FakeApi()
-        val executor = Executors.newSingleThreadExecutor()
-        val manager = LibretroSessionManager(api, executor)
+        val manager = LibretroSessionManager(api, fixture.policy)
         val done = CountDownLatch(1)
-        manager.open("/core.so", "/game.3ds") { result ->
+        manager.open(fixture.core.path, fixture.game.path) { result ->
             assertTrue(result.isSuccess)
             done.countDown()
         }
@@ -34,22 +45,25 @@ class LibretroSessionManagerTest {
         assertEquals(LibretroSessionState.GAME_READY, manager.state)
         assertEquals(listOf("loadCore", "initialize", "loadGame"), api.calls)
         manager.close()
-        Thread.sleep(50)
+        fixture.cleanup()
     }
 
     @Test
     fun rejectsStartBeforeGameReady() {
-        val manager = LibretroSessionManager(FakeApi())
+        val fixture = Fixture()
+        val manager = LibretroSessionManager(FakeApi(), fixture.policy)
         assertFalse(manager.start { })
         manager.close()
+        fixture.cleanup()
     }
 
     @Test
     fun failedGameLoadReleasesLoadedCore() {
+        val fixture = Fixture()
         val api = FakeApi().apply { allowGame = false }
-        val manager = LibretroSessionManager(api)
+        val manager = LibretroSessionManager(api, fixture.policy)
         val done = CountDownLatch(1)
-        manager.open("/core.so", "/bad.3ds") {
+        manager.open(fixture.core.path, fixture.game.path) {
             assertTrue(it.isFailure)
             done.countDown()
         }
@@ -57,14 +71,16 @@ class LibretroSessionManagerTest {
         assertTrue(api.calls.contains("closeCore"))
         assertEquals(LibretroSessionState.ERROR, manager.state)
         manager.close()
+        fixture.cleanup()
     }
 
     @Test
     fun startProducesFramesAndPauseStopsSession() {
+        val fixture = Fixture()
         val api = FakeApi()
-        val manager = LibretroSessionManager(api)
+        val manager = LibretroSessionManager(api, fixture.policy)
         val opened = CountDownLatch(1)
-        manager.open("/core.so", "/game.nds") { opened.countDown() }
+        manager.open(fixture.core.path, fixture.game.path) { opened.countDown() }
         assertTrue(opened.await(3, TimeUnit.SECONDS))
         val frame = CountDownLatch(1)
         assertTrue(manager.start(60) { frame.countDown() })
@@ -72,6 +88,40 @@ class LibretroSessionManagerTest {
         assertTrue(manager.pause())
         assertEquals(LibretroSessionState.PAUSED, manager.state)
         manager.close()
-        Thread.sleep(100)
+        fixture.cleanup()
+    }
+
+    @Test
+    fun rejectsCoreOutsidePrivateCoreDirectory() {
+        val fixture = Fixture()
+        val outside = File(fixture.root, "outside.so").apply { writeBytes(byteArrayOf(1)) }
+        val api = FakeApi()
+        val manager = LibretroSessionManager(api, fixture.policy)
+        val done = CountDownLatch(1)
+        manager.open(outside.path, fixture.game.path) {
+            assertTrue(it.isFailure)
+            done.countDown()
+        }
+        assertTrue(done.await(3, TimeUnit.SECONDS))
+        assertTrue(api.calls.isEmpty())
+        manager.close()
+        fixture.cleanup()
+    }
+
+    @Test
+    fun rejectsGameOutsidePrivateGamesDirectory() {
+        val fixture = Fixture()
+        val outside = File(fixture.root, "outside.3ds").apply { writeBytes(byteArrayOf(1)) }
+        val api = FakeApi()
+        val manager = LibretroSessionManager(api, fixture.policy)
+        val done = CountDownLatch(1)
+        manager.open(fixture.core.path, outside.path) {
+            assertTrue(it.isFailure)
+            done.countDown()
+        }
+        assertTrue(done.await(3, TimeUnit.SECONDS))
+        assertTrue(api.calls.isEmpty())
+        manager.close()
+        fixture.cleanup()
     }
 }
