@@ -44,6 +44,8 @@ class LibretroSessionManager(
     private var gameLoaded = false
     private var coreLoaded = false
     private var frameCallback: ((IntArray) -> Unit)? = null
+    @Volatile
+    private var loopGeneration = 0L
 
     @Synchronized
     fun open(corePath: String, gamePath: String, onComplete: (Result<Unit>) -> Unit = {}) {
@@ -82,11 +84,12 @@ class LibretroSessionManager(
         if (disposed || state != LibretroManagedSessionState.GAME_READY && state != LibretroManagedSessionState.PAUSED) return false
         if (targetFramesPerSecond !in 1..240) return false
         frameCallback = onFrame
+        val generation = ++loopGeneration
         running = true
         state = LibretroManagedSessionState.RUNNING
         worker.execute {
             val frameDuration = 1_000_000_000L / targetFramesPerSecond
-            while (running && !disposed) {
+            while (running && !disposed && loopGeneration == generation) {
                 val frameStart = System.nanoTime()
                 try {
                     if (!api.runFrame()) {
@@ -111,7 +114,10 @@ class LibretroSessionManager(
                     }
                 }
             }
-            if (!disposed && state == LibretroManagedSessionState.RUNNING) state = LibretroManagedSessionState.PAUSED
+            if (!disposed && loopGeneration == generation && state == LibretroManagedSessionState.RUNNING) {
+                running = false
+                state = LibretroManagedSessionState.PAUSED
+            }
         }
         return true
     }
@@ -120,6 +126,7 @@ class LibretroSessionManager(
     fun pause(): Boolean {
         if (state != LibretroManagedSessionState.RUNNING) return false
         running = false
+        loopGeneration++
         state = LibretroManagedSessionState.PAUSED
         return true
     }
@@ -129,6 +136,7 @@ class LibretroSessionManager(
         if (disposed) return
         disposed = true
         running = false
+        loopGeneration++
         state = LibretroManagedSessionState.CLOSING
         worker.execute {
             releaseNativeResources()
