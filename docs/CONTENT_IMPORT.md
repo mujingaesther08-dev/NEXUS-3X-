@@ -35,3 +35,7 @@ bibliothèque. Au prochain démarrage, elle vérifie que le chemin canonique res
 lisible. Une copie valide peut ainsi être retrouvée même si l'autorisation
 Android sur l'URI d'origine n'est plus disponible. Les chemins externes ou
 sortant du dossier privé sont ignorés.
+
+Quand l'utilisateur vide la bibliothèque, les copies privées validées associées
+aux entrées sont également supprimées. Les fichiers originaux choisis dans le
+stockage Android ne sont jamais supprimés.
