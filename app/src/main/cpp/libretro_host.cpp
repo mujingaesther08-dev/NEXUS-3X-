@@ -65,7 +65,7 @@ bool environment_callback(unsigned command, void* data) {
 
 void video_callback(const void* data, unsigned width, unsigned height, std::size_t pitch) {
     if (data == nullptr || width == 0U || height == 0U ||
-        static_cast<std::size_t>(width) * height > kMaxVideoPixels ||
+        static_cast<std::size_t>(width) > kMaxVideoPixels / height ||
         pitch < static_cast<std::size_t>(width) * sizeof(std::uint32_t)) return;
 
     std::vector<std::uint32_t> frame(static_cast<std::size_t>(width) * height);
