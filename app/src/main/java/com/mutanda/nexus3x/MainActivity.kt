@@ -324,10 +324,18 @@ class MainActivity : Activity() {
                 // La suppression de la liste continue même si un fournisseur refuse la révocation.
             }
         }
+        libraryEntries.values.mapNotNull { it.localFile }
+            .distinctBy { it.absolutePath }
+            .forEach { privateCopy ->
+                // Ne supprimer que les copies validées dans le dossier privé de l'application.
+                if (validatedPrivateGameFile(privateCopy.absolutePath) != null) {
+                    privateCopy.delete()
+                }
+            }
         libraryEntries.clear()
         saveLibrary()
         refreshLibrary()
-        selectionStatus.text = "Bibliothèque vidée. Les fichiers originaux sont conservés sur ton appareil."
+        selectionStatus.text = "Bibliothèque vidée. Les copies privées ont été supprimées ; les fichiers originaux sont conservés."
     }
 
     private fun saveLibrary() {
