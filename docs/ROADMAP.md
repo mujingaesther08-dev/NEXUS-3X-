@@ -11,8 +11,8 @@
 - [x] Contrat commun pour les futurs moteurs.
 - [x] Évaluateur des prérequis ABI, API Android et console.
 - [x] Déclaration des cibles natives ARM32 (`armeabi-v7a`) et ARM64 (`arm64-v8a`) dans Gradle ; présence réelle des bibliothèques natives non vérifiée.
-- [ ] Exécuter la compilation GitHub Actions et corriger les erreurs éventuelles.
-- [ ] Exécuter les tests unitaires dans CI et vérifier les rapports XML publiés comme artefact.
+- [x] Exécuter la compilation GitHub Actions : exécution n°57 terminée avec succès.
+- [x] Exécuter les tests unitaires dans CI et publier les rapports XML comme artefact.
 
 ### P1 — Faisabilité du moteur 3DS
 - [x] Identifier Azahar comme candidat open source à étudier.
@@ -51,6 +51,14 @@
 - « Moteur intégré » signifie que les bibliothèques natives et l'adaptateur sont présents.
 - « Jeu lancé » signifie qu'un test sur appareil réel a réussi.
 - « Compatible » doit toujours être associé à un appareil, une version, une configuration et un résultat de test.
+
+## Dernière validation CI
+
+- Exécution GitHub Actions : [Android build n°57](https://github.com/mujingaesther08-dev/NEXUS-3X-/actions/runs/50117689442).
+- Commit testé : `74a359a938b9c91c8e0dff29b2a11a16eca13a21`.
+- Résultat final : `success`.
+- Étapes vérifiées : tests unitaires, publication des rapports XML, compilation APK debug, vérification que l'APK existe et n'est pas vide, publication de l'artefact `nexus-3x-debug-apk`.
+- Cette validation confirme la compilation de l'application actuelle, pas le fonctionnement d'un moteur d'émulation : aucun moteur DS ou 3DS n'est encore intégré.
 
 ## Référence officielle
 
