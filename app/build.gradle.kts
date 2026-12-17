@@ -6,6 +6,7 @@ plugins {
 android {
     namespace = "com.mutanda.nexus3x"
     compileSdk = 35
+    ndkVersion = "29.0.14206865"
 
     defaultConfig {
         applicationId = "com.mutanda.nexus3x"
@@ -19,6 +20,13 @@ android {
         // native emulator core; each core must still supply both binaries.
         ndk {
             abiFilters += listOf("armeabi-v7a", "arm64-v8a")
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.30.3"
         }
     }
 
