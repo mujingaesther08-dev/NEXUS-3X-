@@ -107,3 +107,14 @@ L'architecture requise et les sources amont sont détaillées dans [AZAHAR_RELEA
 - [ ] Continuer l'étude d'un cœur 3DS ARM32.
 
 Détails et limites : [LIBRETRO_HOST_STATUS.md](LIBRETRO_HOST_STATUS.md). Cette tranche ne charge aucun jeu et ne signifie pas que l'émulation 3DS fonctionne déjà.
+
+
+## Ponts de données Libretro — 17 décembre 2026
+
+- [x] Copier les images XRGB8888 vers un tampon borné accessible à Kotlin.
+- [x] Mettre en file les échantillons audio PCM stéréo avec une limite mémoire.
+- [x] Transmettre les états de boutons au callback d'entrée Libretro.
+- [ ] Afficher les images dans une Surface Android et traiter le redimensionnement/rotation des écrans.
+- [ ] Envoyer l'audio vers AudioTrack avec gestion du débit et de la latence.
+- [ ] Créer les contrôles tactiles et mapper les boutons.
+- [ ] Ajouter un cœur de test natif pour valider chargement, callbacks et fermeture.
