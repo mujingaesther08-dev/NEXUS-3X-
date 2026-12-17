@@ -79,4 +79,57 @@ class CoreCompatibilityEvaluatorTest {
         )
         assertFalse(result.compatible)
     }
+    @Test
+    fun rejectsUnknownGameFormat() {
+        val core = FakeCore(
+            CoreCapabilities(
+                supportsNintendo3DS = true,
+                supportsNintendoDS = true,
+                supportedAbis = setOf("armeabi-v7a")
+            )
+        )
+        val result = CoreCompatibilityEvaluator.evaluate(
+            core,
+            GamePlatform.UNKNOWN,
+            DeviceProfile(androidApi = 29, supportedAbis = listOf("armeabi-v7a"))
+        )
+        assertFalse(result.compatible)
+        assertTrue(result.reasons.any { it.contains("format") })
+    }
+
+    @Test
+    fun rejectsCoreWithNoDeclaredAbis() {
+        val core = FakeCore(
+            CoreCapabilities(
+                supportsNintendo3DS = true,
+                supportedAbis = emptySet()
+            )
+        )
+        val result = CoreCompatibilityEvaluator.evaluate(
+            core,
+            GamePlatform.NINTENDO_3DS,
+            DeviceProfile(androidApi = 29, supportedAbis = listOf("arm64-v8a"))
+        )
+        assertFalse(result.compatible)
+        assertTrue(result.reasons.any { it.contains("architectures") })
+    }
+
+    @Test
+    fun reportsAllMissingRequirementsTogether() {
+        val core = FakeCore(
+            CoreCapabilities(
+                supportsNintendoDS = true,
+                supportedAbis = emptySet(),
+                minimumAndroidApi = 35
+            )
+        )
+        val result = CoreCompatibilityEvaluator.evaluate(
+            core,
+            GamePlatform.NINTENDO_3DS,
+            DeviceProfile(androidApi = 23, supportedAbis = listOf("armeabi-v7a"))
+        )
+        assertFalse(result.compatible)
+        assertTrue(result.reasons.size >= 3)
+    }
+
 }
