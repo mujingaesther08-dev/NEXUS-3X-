@@ -10,7 +10,7 @@ Sources officielles :
 - Dépôt et README : https://github.com/azahar-emu/azahar
 - Licence et changements de licence : https://github.com/azahar-emu/azahar/releases
 - Versions publiées : https://github.com/azahar-emu/azahar/releases
-- FAQ Citra archivée sur les systèmes pris en charge : https://citra.azahar-emu.org/wiki/faq/
+- Workflow Android amont : https://github.com/azahar-emu/azahar/blob/master/.github/workflows/build.yml
 
 ## Compatibilité Android : blocage pour la cible 32 bits
 
@@ -22,6 +22,18 @@ La documentation du projet annonce pour Android :
 - 2 Go de RAM minimum, 4 Go recommandés.
 
 En conséquence, Azahar ne peut pas être présenté comme moteur compatible avec un Android 32 bits. Les versions Android publiées ne constituent pas une preuve de support ARM 32 bits. La FAQ officielle archivée de Citra précise également que les systèmes 32 bits ne sont pas officiellement prévus/pris en charge. Il ne faut pas tenter de contourner cette limite en renommant ou en copiant des bibliothèques ARM64.
+
+## Audit de la chaîne de compilation Android
+
+Le dépôt amont sépare explicitement sa compilation Android du flux CMake desktop :
+- le projet Android se trouve dans `src/android/` ;
+- le workflow officiel GitHub Actions initialise les sous-modules récursivement ;
+- le workflow installe une version CMake du SDK Android, puis lance le script `.ci/android.sh` ;
+- les tâches Gradle Android sont spécifiques aux variantes amont Vanilla et Google Play.
+
+Conséquence pour NEXUS 3X : notre workflow Android actuel, qui compile uniquement l'application Kotlin/Android, ne peut pas compiler Azahar à lui seul. Une intégration réelle exige de récupérer la bonne révision amont avec ses sous-modules, d'étudier le script Android et ses variantes, puis de construire et vérifier les bibliothèques natives pour chaque ABI. Il ne faut pas ajouter une dépendance Gradle fictive ni supposer que le simple ajout d'un fichier .so suffit.
+
+Les assets de publication observés pour une version récente comprennent un paquet Libretro Android explicitement nommé ARM64. Cela ne démontre pas l'existence d'un paquet ARM32. La présence d'un APK Android amont ne prouve pas non plus, à elle seule, que son moteur peut être intégré comme bibliothèque dans notre application.
 
 ## Décision pour NEXUS 3X
 
@@ -51,7 +63,7 @@ Cette comparaison ne prouve pas qu'aucun code ARM32 ancien ou expérimental n'ex
 
 | Candidat | Android 64 bits | Android 32 bits | Décision actuelle |
 |---|---|---|---|
-| Azahar | Prérequis publiés | Non documenté / non pris en charge officiellement | Candidat à auditer pour ARM64 |
+| Azahar | Prérequis publiés ; chaîne Android amont identifiée | Non documenté / non pris en charge officiellement | Candidat à auditer pour ARM64 |
 | Borked3DS | Prérequis publiés | Non documenté / non pris en charge officiellement | Non retenu pour la cible ARM32 |
 | Moteur ARM32 maintenu | Non identifié | Non identifié | Recherche ouverte |
 
