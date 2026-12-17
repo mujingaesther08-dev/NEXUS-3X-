@@ -220,7 +220,7 @@ class MainActivity : Activity() {
                 val source = contentResolver.openInputStream(entry.uri)
                     ?: throw java.io.IOException("Android n'a pas fourni de flux lisible.")
                 source.use { input ->
-                    GameContentImporter.import(
+                    GameContentImporter.copyToPrivateStorage(
                         input = input,
                         destinationDirectory = java.io.File(filesDir, "games"),
                         displayName = entry.fileInfo.displayName
