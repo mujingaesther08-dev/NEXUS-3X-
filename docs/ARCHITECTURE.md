@@ -14,6 +14,13 @@ The first milestone is a small Android application that can be built in GitHub A
 
 ## ABI policy
 
+The Android app currently declares two target native ABIs:
+
+- `armeabi-v7a`: 32-bit ARM.
+- `arm64-v8a`: 64-bit ARM.
+
+This is a packaging/build target policy, not proof that an emulator core exists for either ABI. Every native dependency must provide a compatible binary for the ABI being shipped. A core available only as `arm64-v8a` must never be presented as supporting 32-bit devices.
+
 Do not assume that an Android device supports a particular ABI from its Android version alone. At runtime, inspect supported ABIs. Package native libraries only for ABIs that the selected upstream core actually supports and that can be built and tested.
 
 The 3DS core is the critical dependency. A 32-bit ARM build must not be advertised unless a compatible, legally distributable upstream implementation and successful device tests exist.
