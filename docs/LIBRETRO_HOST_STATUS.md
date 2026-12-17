@@ -41,3 +41,10 @@ Le chargement d'une bibliothèque native exécute du code dans le processus de l
 5. Raccorder la vidéo à la vue Android et l'audio à `AudioTrack`, puis ajouter les commandes tactiles et le rendu double écran 3DS.
 6. Étudier l'intégration d'un cœur Azahar ARM64 après audit de licence, provenance et dépendances.
 7. Étudier séparément une solution ARM32 ; ne pas promettre la compatibilité 3DS sur l'itel A06 avant des essais réels.
+
+
+## Vérification des cœurs natifs importés
+
+`LibretroCoreImporter` accepte une bibliothèque native `.so` uniquement avec une empreinte SHA-256 attendue de 64 caractères hexadécimaux. La copie est limitée à 256 Mio par défaut, écrite d'abord dans un fichier temporaire, puis renommée après validation. Les fichiers vides, trop volumineux, d'extension incorrecte ou dont l'empreinte diffère sont rejetés et le temporaire est supprimé.
+
+Cette vérification ne prouve pas à elle seule que le fournisseur est digne de confiance : l'empreinte attendue doit venir d'une source officielle vérifiée. L'importateur n'est pas encore relié à l'interface ni au chargement JNI. Quatre tests unitaires couvrent l'empreinte correcte/incorrecte, l'extension et la limite de taille.
