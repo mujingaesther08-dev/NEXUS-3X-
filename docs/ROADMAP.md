@@ -7,11 +7,12 @@
 - [x] Diagnostic Android, ABI et mémoire.
 - [x] Sélection de fichier via le sélecteur Android.
 - [x] Identification indicative des extensions de fichiers.
+- [x] Précontrôle des fichiers : extension reconnue, accès lisible et taille non nulle si connue (sans analyse du contenu).
 - [x] Contrat commun pour les futurs moteurs.
 - [x] Évaluateur des prérequis ABI, API Android et console.
 - [x] Déclaration des cibles natives ARM32 (`armeabi-v7a`) et ARM64 (`arm64-v8a`) dans Gradle ; présence réelle des bibliothèques natives non vérifiée.
 - [ ] Exécuter la compilation GitHub Actions et corriger les erreurs éventuelles.
-- [ ] Exécuter les tests unitaires dans CI.
+- [ ] Exécuter les tests unitaires dans CI et vérifier les rapports XML publiés comme artefact.
 
 ### P1 — Faisabilité du moteur 3DS
 - [x] Identifier Azahar comme candidat open source à étudier.
@@ -27,6 +28,7 @@
 - [ ] Paramètres de commandes tactiles.
 - [ ] Paramètres graphiques adaptés aux capacités détectées.
 - [x] Messages clairs lorsque le moteur ou l'ABI n'est pas disponible.
+- [x] Bloquer le transfert DS si le document est inaccessible ou vide (si la taille est fournie).
 - [x] Effacement de la bibliothèque avec confirmation, sans supprimer les fichiers originaux.
 
 ### P3 — Qualité et distribution
