@@ -4,7 +4,6 @@ import java.io.Closeable
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
 
 /** API injectable pour tester le cycle de vie sans charger une bibliothèque JNI. */
 interface LibretroCoreApi {
@@ -17,7 +16,7 @@ interface LibretroCoreApi {
     fun closeCore(): Boolean
 }
 
-enum class LibretroSessionState {
+enum class LibretroManagedSessionState {
     IDLE, LOADING_CORE, CORE_READY, LOADING_GAME, GAME_READY, RUNNING, PAUSED, CLOSING, ERROR, CLOSED
 }
 
@@ -33,7 +32,7 @@ class LibretroSessionManager(
     private val worker: ExecutorService = Executors.newSingleThreadExecutor()
 ) : Closeable {
     @Volatile
-    var state: LibretroSessionState = LibretroSessionState.IDLE
+    var state: LibretroManagedSessionState = LibretroManagedSessionState.IDLE
         private set
 
     @Volatile
@@ -48,11 +47,11 @@ class LibretroSessionManager(
 
     @Synchronized
     fun open(corePath: String, gamePath: String, onComplete: (Result<Unit>) -> Unit = {}) {
-        if (disposed || state != LibretroSessionState.IDLE && state != LibretroSessionState.CLOSED) {
+        if (disposed || state != LibretroManagedSessionState.IDLE && state != LibretroManagedSessionState.CLOSED) {
             onComplete(Result.failure(IllegalStateException("Une session est déjà active.")))
             return
         }
-        state = LibretroSessionState.LOADING_CORE
+        state = LibretroManagedSessionState.LOADING_CORE
         worker.execute {
             try {
                 val trustedCoreFile = pathPolicy.validateCore(corePath)
@@ -63,16 +62,16 @@ class LibretroSessionManager(
                 check(!disposed) { "Ouverture annulée." }
                 check(api.initialize()) { "L'initialisation du cœur a échoué." }
                 check(!disposed) { "Ouverture annulée." }
-                state = LibretroSessionState.CORE_READY
-                state = LibretroSessionState.LOADING_GAME
+                state = LibretroManagedSessionState.CORE_READY
+                state = LibretroManagedSessionState.LOADING_GAME
                 check(api.loadGame(privateGameFile.absolutePath)) { "Le cœur a refusé le fichier de jeu." }
                 gameLoaded = true
                 check(!disposed) { "Ouverture annulée." }
-                state = LibretroSessionState.GAME_READY
+                state = LibretroManagedSessionState.GAME_READY
                 onComplete(Result.success(Unit))
             } catch (error: Exception) {
                 releaseNativeResources()
-                state = LibretroSessionState.ERROR
+                state = LibretroManagedSessionState.ERROR
                 onComplete(Result.failure(error))
             }
         }
@@ -80,11 +79,11 @@ class LibretroSessionManager(
 
     @Synchronized
     fun start(targetFramesPerSecond: Int = 60, onFrame: (IntArray) -> Unit): Boolean {
-        if (disposed || state != LibretroSessionState.GAME_READY && state != LibretroSessionState.PAUSED) return false
+        if (disposed || state != LibretroManagedSessionState.GAME_READY && state != LibretroManagedSessionState.PAUSED) return false
         if (targetFramesPerSecond !in 1..240) return false
         frameCallback = onFrame
         running = true
-        state = LibretroSessionState.RUNNING
+        state = LibretroManagedSessionState.RUNNING
         worker.execute {
             val frameDuration = 1_000_000_000L / targetFramesPerSecond
             while (running && !disposed) {
@@ -92,14 +91,14 @@ class LibretroSessionManager(
                 try {
                     if (!api.runFrame()) {
                         running = false
-                        state = LibretroSessionState.ERROR
+                        state = LibretroManagedSessionState.ERROR
                         break
                     }
                     val frame = api.getVideoFrame()
                     if (frame.isNotEmpty()) frameCallback?.invoke(frame)
                 } catch (_: Exception) {
                     running = false
-                    state = LibretroSessionState.ERROR
+                    state = LibretroManagedSessionState.ERROR
                     break
                 }
                 val remaining = frameDuration - (System.nanoTime() - frameStart)
@@ -112,16 +111,16 @@ class LibretroSessionManager(
                     }
                 }
             }
-            if (!disposed && state == LibretroSessionState.RUNNING) state = LibretroSessionState.PAUSED
+            if (!disposed && state == LibretroManagedSessionState.RUNNING) state = LibretroManagedSessionState.PAUSED
         }
         return true
     }
 
     @Synchronized
     fun pause(): Boolean {
-        if (state != LibretroSessionState.RUNNING) return false
+        if (state != LibretroManagedSessionState.RUNNING) return false
         running = false
-        state = LibretroSessionState.PAUSED
+        state = LibretroManagedSessionState.PAUSED
         return true
     }
 
@@ -130,10 +129,10 @@ class LibretroSessionManager(
         if (disposed) return
         disposed = true
         running = false
-        state = LibretroSessionState.CLOSING
+        state = LibretroManagedSessionState.CLOSING
         worker.execute {
             releaseNativeResources()
-            state = LibretroSessionState.CLOSED
+            state = LibretroManagedSessionState.CLOSED
             worker.shutdown()
         }
     }
