@@ -8,6 +8,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
+import org.json.JSONArray
+import org.json.JSONObject
 import android.text.method.ScrollingMovementMethod
 import android.view.Gravity
 import android.widget.Button
@@ -131,7 +133,7 @@ class MainActivity : Activity() {
         ))
         setContentView(root)
 
-        restoreLibrary(savedInstanceState)
+        restoreLibrary()
         refreshLibrary()
     }
 
@@ -177,7 +179,21 @@ class MainActivity : Activity() {
             if (duplicateCount > 0) append("\n$duplicateCount doublon(s) ignoré(s).")
             append("\nLa reconnaissance se fait par extension seulement. Aucun moteur n'est encore intégré : les jeux ne peuvent pas être lancés.")
         }
+        saveLibrary()
         refreshLibrary()
+    }
+
+    private fun saveLibrary() {
+        val json = JSONArray()
+        libraryEntries.values.forEach { entry ->
+            json.put(JSONObject().apply {
+                put("uri", entry.uri.toString())
+                put("name", entry.fileInfo.displayName)
+            })
+        }
+        getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE).edit()
+            .putString(PREFERENCES_LIBRARY, json.toString())
+            .apply()
     }
 
     private fun retainReadPermission(uri: Uri, resultFlags: Int) {
@@ -207,22 +223,27 @@ class MainActivity : Activity() {
             "\n\nTotal : ${libraryEntries.size} fichier(s).\nLes jeux sont répertoriés, mais aucun ne peut encore être lancé."
     }
 
-    private fun restoreLibrary(state: Bundle?) {
-        val uris = state?.getStringArrayList(STATE_LIBRARY_URIS) ?: return
-        val names = state.getStringArrayList(STATE_LIBRARY_NAMES) ?: return
-        uris.zip(names).forEach { (uriText, name) ->
-            val uri = Uri.parse(uriText)
-            libraryEntries[uriText] = LibraryEntry(uri, GameFileClassifier.classify(name))
+    private fun restoreLibrary() {
+        val saved = getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
+            .getString(PREFERENCES_LIBRARY, null) ?: return
+        val grantedUris = contentResolver.persistedUriPermissions
+            .filter { it.isReadPermission }
+            .map { it.uri.toString() }
+            .toSet()
+        try {
+            val json = JSONArray(saved)
+            for (index in 0 until json.length()) {
+                val item = json.optJSONObject(index) ?: continue
+                val uriText = item.optString("uri")
+                val name = item.optString("name", "Fichier sans nom")
+                if (uriText !in grantedUris) continue
+                val uri = Uri.parse(uriText)
+                libraryEntries[uriText] = LibraryEntry(uri, GameFileClassifier.classify(name))
+            }
+        } catch (_: Exception) {
+            // Une préférence endommagée ne doit pas empêcher l'ouverture de l'application.
+            libraryEntries.clear()
         }
-    }
-
-    override fun onSaveInstanceState(outState: Bundle) {
-        outState.putStringArrayList(STATE_LIBRARY_URIS, ArrayList(libraryEntries.keys))
-        outState.putStringArrayList(
-            STATE_LIBRARY_NAMES,
-            ArrayList(libraryEntries.values.map { it.fileInfo.displayName })
-        )
-        super.onSaveInstanceState(outState)
     }
 
     private fun queryDisplayName(uri: Uri): String? {
@@ -240,7 +261,7 @@ class MainActivity : Activity() {
 
     companion object {
         private const val REQUEST_PICK_GAME = 3103
-        private const val STATE_LIBRARY_URIS = "library_uris"
-        private const val STATE_LIBRARY_NAMES = "library_names"
+        private const val PREFERENCES_NAME = "nexus3x_library"
+        private const val PREFERENCES_LIBRARY = "saved_games_json"
     }
 }
