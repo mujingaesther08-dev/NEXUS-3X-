@@ -12,9 +12,11 @@ import android.text.method.ScrollingMovementMethod
 import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.text.format.Formatter
 import com.mutanda.nexus3x.core.GameFileClassifier
+import com.mutanda.nexus3x.core.GameFileInfo
 import com.mutanda.nexus3x.core.GamePlatform
 import com.mutanda.nexus3x.core.CoreRegistry
 import com.mutanda.nexus3x.core.CoreStatusFormatter
@@ -22,6 +24,13 @@ import com.mutanda.nexus3x.core.DeviceProfile
 
 class MainActivity : Activity() {
     private lateinit var selectionStatus: TextView
+    private lateinit var libraryContent: TextView
+    private val libraryEntries = linkedMapOf<String, LibraryEntry>()
+
+    private data class LibraryEntry(
+        val uri: Uri,
+        val fileInfo: GameFileInfo
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -81,18 +90,34 @@ class MainActivity : Activity() {
             """.trimIndent()
             textSize = 15f
             setLineSpacing(6f, 1f)
-            movementMethod = ScrollingMovementMethod()
         }
 
         val chooseButton = Button(this).apply {
-            text = "Choisir un fichier de jeu"
+            text = "Ajouter un ou plusieurs jeux"
             setOnClickListener { openGamePicker() }
         }
 
         selectionStatus = TextView(this).apply {
-            text = "Aucun fichier sélectionné. La sélection ne lance pas encore le jeu."
+            text = "Aucun fichier ajouté pour le moment."
             textSize = 14f
-            setPadding(0, 12, 0, 0)
+            setPadding(0, 12, 0, 16)
+        }
+
+        val libraryTitle = TextView(this).apply {
+            text = "BIBLIOTHÈQUE LOCALE"
+            textSize = 18f
+            setPadding(0, 18, 0, 8)
+        }
+
+        libraryContent = TextView(this).apply {
+            text = "Ta bibliothèque est vide. Ajoute des fichiers de jeu pour les répertorier ici."
+            textSize = 14f
+            setLineSpacing(5f, 1f)
+            movementMethod = ScrollingMovementMethod()
+        }
+
+        val libraryScroll = ScrollView(this).apply {
+            addView(libraryContent)
         }
 
         root.addView(title)
@@ -100,13 +125,21 @@ class MainActivity : Activity() {
         root.addView(details)
         root.addView(chooseButton)
         root.addView(selectionStatus)
+        root.addView(libraryTitle)
+        root.addView(libraryScroll, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
         setContentView(root)
+
+        restoreLibrary(savedInstanceState)
+        refreshLibrary()
     }
 
     private fun openGamePicker() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "*/*"
+            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
         }
         startActivityForResult(intent, REQUEST_PICK_GAME)
     }
@@ -114,26 +147,82 @@ class MainActivity : Activity() {
     @Deprecated("Kept compatible with the project's current Android setup")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != REQUEST_PICK_GAME || resultCode != RESULT_OK) return
-        val uri: Uri = data?.data ?: return
+        if (requestCode != REQUEST_PICK_GAME || resultCode != RESULT_OK || data == null) return
 
-        val flags = data.flags and
-            (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        val selectedUris = mutableListOf<Uri>()
+        data.clipData?.let { clip ->
+            for (index in 0 until clip.itemCount) {
+                clip.getItemAt(index).uri?.let(selectedUris::add)
+            }
+        }
+        if (selectedUris.isEmpty()) data.data?.let(selectedUris::add)
+        if (selectedUris.isEmpty()) return
+
+        var addedCount = 0
+        var duplicateCount = 0
+        selectedUris.distinctBy(Uri::toString).forEach { uri ->
+            retainReadPermission(uri, data.flags)
+            val displayName = queryDisplayName(uri) ?: uri.lastPathSegment ?: "Fichier sans nom"
+            val fileInfo = GameFileClassifier.classify(displayName)
+            if (libraryEntries.containsKey(uri.toString())) {
+                duplicateCount++
+            } else {
+                libraryEntries[uri.toString()] = LibraryEntry(uri, fileInfo)
+                addedCount++
+            }
+        }
+
+        selectionStatus.text = buildString {
+            append("$addedCount fichier(s) ajouté(s) à la bibliothèque.")
+            if (duplicateCount > 0) append("\n$duplicateCount doublon(s) ignoré(s).")
+            append("\nLa reconnaissance se fait par extension seulement. Aucun moteur n'est encore intégré : les jeux ne peuvent pas être lancés.")
+        }
+        refreshLibrary()
+    }
+
+    private fun retainReadPermission(uri: Uri, resultFlags: Int) {
+        val readFlag = resultFlags and Intent.FLAG_GRANT_READ_URI_PERMISSION
+        if (readFlag == 0) return
         try {
-            contentResolver.takePersistableUriPermission(uri, flags)
+            contentResolver.takePersistableUriPermission(uri, readFlag)
         } catch (_: SecurityException) {
-            // Some document providers grant only temporary access.
+            // Certains fournisseurs de documents n'accordent qu'un accès temporaire.
+        }
+    }
+
+    private fun refreshLibrary() {
+        if (libraryEntries.isEmpty()) {
+            libraryContent.text = "Ta bibliothèque est vide. Ajoute des fichiers de jeu pour les répertorier ici."
+            return
         }
 
-        val displayName = queryDisplayName(uri) ?: uri.lastPathSegment ?: "Fichier sans nom"
-        val fileInfo = GameFileClassifier.classify(displayName)
-        val platform = when (fileInfo.platform) {
-            GamePlatform.NINTENDO_3DS -> "Format associé à Nintendo 3DS"
-            GamePlatform.NINTENDO_DS -> "Format associé à Nintendo DS"
-            GamePlatform.UNKNOWN -> "Format non reconnu automatiquement"
-        }
+        libraryContent.text = libraryEntries.values.mapIndexed { index, entry ->
+            val platformLabel = when (entry.fileInfo.platform) {
+                GamePlatform.NINTENDO_3DS -> "Nintendo 3DS"
+                GamePlatform.NINTENDO_DS -> "Nintendo DS"
+                GamePlatform.UNKNOWN -> "Format inconnu"
+            }
+            "${index + 1}. ${entry.fileInfo.displayName}\n   $platformLabel"
+        }.joinToString("\n\n") +
+            "\n\nTotal : ${libraryEntries.size} fichier(s).\nLes jeux sont répertoriés, mais aucun ne peut encore être lancé."
+    }
 
-        selectionStatus.text = "Fichier sélectionné : ${fileInfo.displayName}\n$platform\nReconnaissance par extension seulement. Aucun moteur n'est encore intégré : le jeu ne peut pas être lancé."
+    private fun restoreLibrary(state: Bundle?) {
+        val uris = state?.getStringArrayList(STATE_LIBRARY_URIS) ?: return
+        val names = state.getStringArrayList(STATE_LIBRARY_NAMES) ?: return
+        uris.zip(names).forEach { (uriText, name) ->
+            val uri = Uri.parse(uriText)
+            libraryEntries[uriText] = LibraryEntry(uri, GameFileClassifier.classify(name))
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putStringArrayList(STATE_LIBRARY_URIS, ArrayList(libraryEntries.keys))
+        outState.putStringArrayList(
+            STATE_LIBRARY_NAMES,
+            ArrayList(libraryEntries.values.map { it.fileInfo.displayName })
+        )
+        super.onSaveInstanceState(outState)
     }
 
     private fun queryDisplayName(uri: Uri): String? {
@@ -151,5 +240,7 @@ class MainActivity : Activity() {
 
     companion object {
         private const val REQUEST_PICK_GAME = 3103
+        private const val STATE_LIBRARY_URIS = "library_uris"
+        private const val STATE_LIBRARY_NAMES = "library_names"
     }
 }
