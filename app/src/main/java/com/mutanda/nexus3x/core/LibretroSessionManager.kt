@@ -98,7 +98,10 @@ class LibretroSessionManager(
                         break
                     }
                     val frame = api.getVideoFrame()
-                    if (frame.isNotEmpty()) frameCallback?.invoke(frame)
+                    if (frame.isNotEmpty()) {
+                        val callback = frameCallback
+                        if (callback != null) safelyNotifyFrame(callback, frame)
+                    }
                 } catch (_: Exception) {
                     running = false
                     state = LibretroManagedSessionState.ERROR
@@ -142,6 +145,15 @@ class LibretroSessionManager(
             releaseNativeResources()
             state = LibretroManagedSessionState.CLOSED
             worker.shutdown()
+        }
+    }
+
+    /** Une erreur d'affichage côté application ne doit pas arrêter le cœur. */
+    private fun safelyNotifyFrame(callback: (IntArray) -> Unit, frame: IntArray) {
+        try {
+            callback(frame)
+        } catch (_: Exception) {
+            // La frame suivante pourra être affichée normalement.
         }
     }
 
