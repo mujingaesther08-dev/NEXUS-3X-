@@ -23,10 +23,11 @@ class LibretroSessionManagerTest {
         val calls = mutableListOf<String>()
         var allowGame = true
         var allowInitialize = true
+        var allowFrame = true
         override fun loadCore(path: String): Int { calls += "loadCore"; return 1 }
         override fun initialize(): Boolean { calls += "initialize"; return allowInitialize }
         override fun loadGame(path: String): Boolean { calls += "loadGame"; return allowGame }
-        override fun runFrame(): Boolean { calls += "runFrame"; return true }
+        override fun runFrame(): Boolean { calls += "runFrame"; return allowFrame }
         override fun getVideoFrame(): IntArray = intArrayOf(1, 1, -1)
         override fun unloadGame(): Boolean { calls += "unloadGame"; return true }
         override fun closeCore(): Boolean { calls += "closeCore"; return true }
@@ -159,6 +160,26 @@ class LibretroSessionManagerTest {
             api.calls
         )
         assertEquals(LibretroManagedSessionState.CLOSED, manager.state)
+        fixture.cleanup()
+    }
+
+
+    @Test
+    fun failedFrameMovesSessionToErrorAndStopsLoop() {
+        val fixture = Fixture()
+        val api = FakeApi().apply { allowFrame = false }
+        val manager = LibretroSessionManager(api, fixture.policy)
+        val opened = CountDownLatch(1)
+        manager.open(fixture.core.path, fixture.game.path) { opened.countDown() }
+        assertTrue(opened.await(3, TimeUnit.SECONDS))
+        assertTrue(manager.start(60) { })
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3)
+        while (manager.state != LibretroManagedSessionState.ERROR && System.nanoTime() < deadline) {
+            Thread.sleep(5)
+        }
+        assertEquals(LibretroManagedSessionState.ERROR, manager.state)
+        assertEquals(1, api.calls.count { it == "runFrame" })
+        manager.close()
         fixture.cleanup()
     }
 
