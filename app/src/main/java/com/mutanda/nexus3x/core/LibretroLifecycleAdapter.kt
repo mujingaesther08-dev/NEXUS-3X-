@@ -19,6 +19,18 @@ class LibretroLifecycleAdapter(
         }
     }
 
+    /**
+     * Reprend une session mise en pause lorsque l'application revient au premier plan.
+     * L'appelant fournit le callback qui transmettra les images vers l'interface.
+     */
+    fun onAppForegrounded(
+        targetFramesPerSecond: Int = 60,
+        onFrame: (IntArray) -> Unit
+    ): Boolean {
+        if (session.state != LibretroManagedSessionState.PAUSED) return false
+        return session.start(targetFramesPerSecond, onFrame)
+    }
+
     /** Demande la fermeture ordonnée de la session à la destruction de l'écran propriétaire. */
     fun onOwnerDestroyed() {
         session.close()
