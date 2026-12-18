@@ -18,6 +18,7 @@ object LibretroCoreImporter {
         destinationDirectory: File,
         fileName: String,
         expectedSha256: String,
+        expectedAbi: AndroidCoreAbi,
         maxBytes: Long = DEFAULT_MAX_BYTES
     ): File {
         require(expectedSha256.matches(Regex("[0-9a-fA-F]{64}"))) {
@@ -60,6 +61,13 @@ object LibretroCoreImporter {
             if (!actual.equals(expectedSha256, ignoreCase = true)) {
                 throw IOException("L'empreinte SHA-256 du cœur ne correspond pas.")
             }
+            val elfHeader = ByteArray(20)
+            try {
+                java.io.DataInputStream(temporary.inputStream().buffered()).use { it.readFully(elfHeader) }
+            } catch (_: java.io.EOFException) {
+                throw IOException("En-tête ELF incomplet.")
+            }
+            ElfCoreValidator.validate(elfHeader, expectedAbi)
 
             val base = File(destinationDirectory, safeName)
             var destination = base
