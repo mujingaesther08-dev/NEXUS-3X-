@@ -183,4 +183,46 @@ class LibretroSessionManagerTest {
         fixture.cleanup()
     }
 
+
+    @Test
+    fun throwingOpenCallbackDoesNotConvertReadySessionIntoError() {
+        val fixture = Fixture()
+        val api = FakeApi()
+        val manager = LibretroSessionManager(api, fixture.policy)
+        val opened = CountDownLatch(1)
+        manager.open(fixture.core.path, fixture.game.path) {
+            opened.countDown()
+            throw IllegalStateException("UI callback failed")
+        }
+        assertTrue(opened.await(3, TimeUnit.SECONDS))
+        assertEquals(LibretroManagedSessionState.GAME_READY, manager.state)
+        assertFalse(api.calls.contains("unloadGame"))
+        assertFalse(api.calls.contains("closeCore"))
+        manager.close()
+        fixture.cleanup()
+    }
+
+    @Test
+    fun closedManagerRejectsASecondOpenAttempt() {
+        val fixture = Fixture()
+        val api = FakeApi()
+        val worker = Executors.newSingleThreadExecutor()
+        val manager = LibretroSessionManager(api, fixture.policy, worker)
+        val opened = CountDownLatch(1)
+        manager.open(fixture.core.path, fixture.game.path) { opened.countDown() }
+        assertTrue(opened.await(3, TimeUnit.SECONDS))
+        manager.close()
+        assertTrue(worker.awaitTermination(3, TimeUnit.SECONDS))
+
+        val rejected = CountDownLatch(1)
+        manager.open(fixture.core.path, fixture.game.path) {
+            assertTrue(it.isFailure)
+            rejected.countDown()
+        }
+        assertTrue(rejected.await(1, TimeUnit.SECONDS))
+        assertEquals(LibretroManagedSessionState.CLOSED, manager.state)
+        assertEquals(1, api.calls.count { it == "loadCore" })
+        fixture.cleanup()
+    }
+
 }
