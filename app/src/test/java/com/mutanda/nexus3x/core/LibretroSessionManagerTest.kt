@@ -22,8 +22,9 @@ class LibretroSessionManagerTest {
     private class FakeApi : LibretroCoreApi {
         val calls = mutableListOf<String>()
         var allowGame = true
+        var allowInitialize = true
         override fun loadCore(path: String): Int { calls += "loadCore"; return 1 }
-        override fun initialize(): Boolean { calls += "initialize"; return true }
+        override fun initialize(): Boolean { calls += "initialize"; return allowInitialize }
         override fun loadGame(path: String): Boolean { calls += "loadGame"; return allowGame }
         override fun runFrame(): Boolean { calls += "runFrame"; return true }
         override fun getVideoFrame(): IntArray = intArrayOf(1, 1, -1)
@@ -124,4 +125,41 @@ class LibretroSessionManagerTest {
         manager.close()
         fixture.cleanup()
     }
+
+    @Test
+    fun failedInitializationReleasesLoadedCoreWithoutLoadingGame() {
+        val fixture = Fixture()
+        val api = FakeApi().apply { allowInitialize = false }
+        val manager = LibretroSessionManager(api, fixture.policy)
+        val done = CountDownLatch(1)
+        manager.open(fixture.core.path, fixture.game.path) {
+            assertTrue(it.isFailure)
+            done.countDown()
+        }
+        assertTrue(done.await(3, TimeUnit.SECONDS))
+        assertEquals(listOf("loadCore", "initialize", "closeCore"), api.calls)
+        assertEquals(LibretroManagedSessionState.ERROR, manager.state)
+        manager.close()
+        fixture.cleanup()
+    }
+
+    @Test
+    fun closeUnloadsGameBeforeClosingCore() {
+        val fixture = Fixture()
+        val api = FakeApi()
+        val worker = Executors.newSingleThreadExecutor()
+        val manager = LibretroSessionManager(api, fixture.policy, worker)
+        val opened = CountDownLatch(1)
+        manager.open(fixture.core.path, fixture.game.path) { opened.countDown() }
+        assertTrue(opened.await(3, TimeUnit.SECONDS))
+        manager.close()
+        assertTrue(worker.awaitTermination(3, TimeUnit.SECONDS))
+        assertEquals(
+            listOf("loadCore", "initialize", "loadGame", "unloadGame", "closeCore"),
+            api.calls
+        )
+        assertEquals(LibretroManagedSessionState.CLOSED, manager.state)
+        fixture.cleanup()
+    }
+
 }
