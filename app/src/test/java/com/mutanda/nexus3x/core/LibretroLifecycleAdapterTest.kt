@@ -50,6 +50,40 @@ class LibretroLifecycleAdapterTest {
     }
 
     @Test
+    fun foregroundEventResumesPausedSession() {
+        val fixture = Fixture()
+        val manager = LibretroSessionManager(FakeApi(), fixture.policy)
+        val adapter = LibretroLifecycleAdapter(manager)
+        val opened = CountDownLatch(1)
+        manager.open(fixture.core.path, fixture.game.path) { opened.countDown() }
+        assertTrue(opened.await(3, TimeUnit.SECONDS))
+
+        val firstFrame = CountDownLatch(1)
+        assertTrue(manager.start(60) { firstFrame.countDown() })
+        assertTrue(firstFrame.await(3, TimeUnit.SECONDS))
+        assertTrue(adapter.onAppBackgrounded())
+
+        val resumedFrame = CountDownLatch(1)
+        assertTrue(adapter.onAppForegrounded(60) { resumedFrame.countDown() })
+        assertTrue(resumedFrame.await(3, TimeUnit.SECONDS))
+        assertEquals(LibretroManagedSessionState.RUNNING, manager.state)
+
+        assertTrue(adapter.onAppBackgrounded())
+        manager.close()
+        fixture.cleanup()
+    }
+
+    @Test
+    fun foregroundEventDoesNotStartAnIdleSession() {
+        val fixture = Fixture()
+        val manager = LibretroSessionManager(FakeApi(), fixture.policy)
+        val adapter = LibretroLifecycleAdapter(manager)
+        assertFalse(adapter.onAppForegrounded { })
+        manager.close()
+        fixture.cleanup()
+    }
+
+    @Test
     fun ownerDestroyedRequestsOrderedSessionClose() {
         val fixture = Fixture()
         val worker = Executors.newSingleThreadExecutor()
