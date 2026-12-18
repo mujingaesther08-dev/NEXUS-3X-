@@ -185,6 +185,31 @@ class LibretroSessionManagerTest {
 
 
     @Test
+    fun throwingFrameCallbackDoesNotStopTheSession() {
+        val fixture = Fixture()
+        val api = FakeApi()
+        val manager = LibretroSessionManager(api, fixture.policy)
+        val opened = CountDownLatch(1)
+        manager.open(fixture.core.path, fixture.game.path) { opened.countDown() }
+        assertTrue(opened.await(3, TimeUnit.SECONDS))
+
+        val frames = java.util.concurrent.atomic.AtomicInteger()
+        val secondFrame = CountDownLatch(1)
+        assertTrue(manager.start(60) {
+            if (frames.incrementAndGet() == 1) {
+                throw IllegalStateException("UI rendering failed")
+            }
+            secondFrame.countDown()
+        })
+        assertTrue(secondFrame.await(3, TimeUnit.SECONDS))
+        assertEquals(LibretroManagedSessionState.RUNNING, manager.state)
+        assertTrue(manager.pause())
+        assertEquals(LibretroManagedSessionState.PAUSED, manager.state)
+        manager.close()
+        fixture.cleanup()
+    }
+
+    @Test
     fun throwingOpenCallbackDoesNotConvertReadySessionIntoError() {
         val fixture = Fixture()
         val api = FakeApi()
