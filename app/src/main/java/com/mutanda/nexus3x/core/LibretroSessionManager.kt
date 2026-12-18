@@ -49,7 +49,7 @@ class LibretroSessionManager(
 
     @Synchronized
     fun open(corePath: String, gamePath: String, onComplete: (Result<Unit>) -> Unit = {}) {
-        if (disposed || state != LibretroManagedSessionState.IDLE && state != LibretroManagedSessionState.CLOSED) {
+        if (disposed || state != LibretroManagedSessionState.IDLE) {
             onComplete(Result.failure(IllegalStateException("Une session est déjà active.")))
             return
         }
@@ -70,11 +70,11 @@ class LibretroSessionManager(
                 gameLoaded = true
                 check(!disposed) { "Ouverture annulée." }
                 state = LibretroManagedSessionState.GAME_READY
-                onComplete(Result.success(Unit))
+                safelyNotify(onComplete, Result.success(Unit))
             } catch (error: Exception) {
                 releaseNativeResources()
                 state = LibretroManagedSessionState.ERROR
-                onComplete(Result.failure(error))
+                safelyNotify(onComplete, Result.failure(error))
             }
         }
     }
@@ -142,6 +142,15 @@ class LibretroSessionManager(
             releaseNativeResources()
             state = LibretroManagedSessionState.CLOSED
             worker.shutdown()
+        }
+    }
+
+    /** Les callbacks applicatifs ne doivent jamais déclencher le nettoyage du cœur. */
+    private fun safelyNotify(callback: (Result<Unit>) -> Unit, result: Result<Unit>) {
+        try {
+            callback(result)
+        } catch (_: Exception) {
+            // L'erreur du callback appartient à l'appelant, pas au moteur natif.
         }
     }
 
